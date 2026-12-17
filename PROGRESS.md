@@ -13,7 +13,7 @@ Bonus targets: Rovo agents, Teamwork Graph, Marketplace, MCP (optional).
 - 22 Dec: install link, Marketplace pack, demo video, Devpost
 
 ## Current phase
-Phase 0: COMPLETE (2026-12-18). Waiting for user "go" to start Phase 1.
+Phase 1: design docs written (2026-12-18). Waiting for user "go" to start Phase 2 (P0 build).
 
 ## Done
 - 2026-12-18: Checked tools. node v26.7.0 (Homebrew), npm 11.19.0, git 2.54.0. Forge CLI not installed. nvm not installed.
@@ -29,12 +29,16 @@ Phase 0: COMPLETE (2026-12-18). Waiting for user "go" to start Phase 1.
 
 - 2026-12-18: Gate 0B done. `forge whoami` confirms the CLI is logged in.
 
+- 2026-12-18: Phase 1 research done. Wrote ARCHITECTURE.md and DECISIONS.md (D-01 to D-10).
+
 ## Next
-1. Phase 1 (after "go"): research the docs, write ARCHITECTURE.md and DECISIONS.md, give a one-page summary with risks.
-   Forge skills are available in Claude Code: forge-app-builder (scaffold and build), forge-connector (Teamwork Graph connector / @forge/teamwork-graph, relevant to P2), forge-security-review, forge-app-review, forge-debugger.
+1. Phase 2 (after "go"): `forge create` (UI Kit template), set up TS, Zod, Vitest, ESLint and Prettier. Write matcher and idempotency tests first. Implement P0.
+2. HUMAN GATE 2A before register, deploy and install.
 
 ## Open questions
 - JSM or Bitbucket? (low priority)
+- Does Jira Free let you edit permission schemes? (affects D-07; check on site)
+- Is the Teamwork Graph API available on a Free site? (Phase 4 spike)
 - Developer or vendor account? Which Developer Space should the app go in (needed for distribution and Marketplace; check docs)?
 - Is Rovo enabled on the site? Is there a JSM or Bitbucket workspace?
 
