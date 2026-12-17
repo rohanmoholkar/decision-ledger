@@ -1,0 +1,5 @@
+/** Forge function entry points (referenced from manifest.yml as `index.<name>`). */
+export { handler as panelResolver } from './handlers/panelResolver';
+export { handler as registerResolver } from './handlers/registerResolver';
+export { onIssueChanged, onIssueCommented } from './handlers/events';
+export { enqueueMigrations, runMigrationConsumer, runBackfillConsumer } from './handlers/queues';

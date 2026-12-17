@@ -1,0 +1,84 @@
+modules:
+  jira:globalPage:
+    - key: decision-register
+      resource: ui
+      resolver:
+        function: register-resolver
+      render: native
+      title: Decision Ledger
+  jira:issuePanel:
+    - key: decision-panel
+      resource: ui-panel
+      resolver:
+        function: panel-resolver
+      render: native
+      title: Decision Ledger
+      icon: resource:icons;decision-ledger.svg
+  jira:projectPermission:
+    - key: approve-decisions
+      name: Approve decisions
+      description: Approve, edit and revoke Decision Ledger decisions scoped to this project.
+      category: projects
+  trigger:
+    - key: issue-changed
+      function: on-issue-changed
+      events:
+        - avi:jira:created:issue
+        - avi:jira:updated:issue
+      filter:
+        ignoreSelf: true
+    - key: issue-commented
+      function: on-issue-commented
+      events:
+        - avi:jira:commented:issue
+      filter:
+        ignoreSelf: true
+    - key: app-lifecycle
+      function: enqueue-migrations
+      events:
+        - avi:forge:installed:app
+        - avi:forge:upgraded:app
+  scheduledTrigger:
+    - key: hourly-migrations
+      function: enqueue-migrations
+      interval: hour
+  consumer:
+    - key: migration-consumer
+      queue: schema-migrations
+      function: run-migrations
+    - key: backfill-consumer
+      queue: decision-backfill
+      function: run-backfill
+  function:
+    - key: register-resolver
+      handler: index.registerResolver
+    - key: panel-resolver
+      handler: index.panelResolver
+    - key: on-issue-changed
+      handler: index.onIssueChanged
+    - key: on-issue-commented
+      handler: index.onIssueCommented
+    - key: enqueue-migrations
+      handler: index.enqueueMigrations
+    - key: run-migrations
+      handler: index.runMigrationConsumer
+      timeoutSeconds: 900
+    - key: run-backfill
+      handler: index.runBackfillConsumer
+      timeoutSeconds: 300
+resources:
+  - key: ui
+    path: src/frontend/register.tsx
+  - key: ui-panel
+    path: src/frontend/issue-panel.tsx
+  - key: icons
+    path: assets/icons
+permissions:
+  scopes:
+    - read:jira-work
+app:
+  runtime:
+    name: nodejs26.x
+    memoryMB: 256
+    architecture: arm64
+  id: ari:cloud:ecosystem::app/58fad6e7-9926-4d51-8fda-22d9038ce53b

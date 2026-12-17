@@ -15,28 +15,28 @@ decision before it is enforced. There is no AI in the decision path (Rovo is out
 
 ## 2. Platform targets
 
-| Item | Choice | Source |
-|---|---|---|
-| Products | Jira (P0), Confluence (P0.5 capture) | — |
-| Function runtime | `nodejs26.x` (docs: "recommended"; `nodejs24.x` and `nodejs22.x` also allowed) | manifest-reference |
-| Local CLI | Node 24.24.0 (CLI supports 22.x/24.x only) | getting-started (updated 2026-11-26) |
-| UI | UI Kit (`render: native`) | DECISIONS.md D-03 |
-| Storage | Forge SQL | DECISIONS.md D-04 |
-| Egress | **None**. Aim for Runs on Atlassian eligibility | §8 |
+| Item             | Choice                                                                         | Source                               |
+| ---------------- | ------------------------------------------------------------------------------ | ------------------------------------ |
+| Products         | Jira (P0), Confluence (P0.5 capture)                                           | —                                    |
+| Function runtime | `nodejs26.x` (docs: "recommended"; `nodejs24.x` and `nodejs22.x` also allowed) | manifest-reference                   |
+| Local CLI        | Node 24.24.0 (CLI supports 22.x/24.x only)                                     | getting-started (updated 2026-11-26) |
+| UI               | UI Kit (`render: native`)                                                      | DECISIONS.md D-03                    |
+| Storage          | Forge SQL                                                                      | DECISIONS.md D-04                    |
+| Egress           | **None**. Aim for Runs on Atlassian eligibility                                | §8                                   |
 
 ## 3. Modules (all keys verified in the module reference)
 
-| Module | Key | Purpose | Tier |
-|---|---|---|---|
-| Issue panel | `jira:issuePanel` | Shows conflicts on this issue and lets the user resolve them. Also shows drafts captured from this issue's comments | P0 |
-| Global page | `jira:globalPage` | Decision register: list, draft review, approve, edit scope and rules, manual form | P0 |
-| Project permission | `jira:projectPermission` | Custom **"Approve decisions"** permission that admins grant in permission schemes | P0 |
-| Trigger | `trigger` | `avi:jira:created:issue`, `avi:jira:updated:issue`, `avi:jira:commented:issue`, with filter `ignoreSelf: true` | P0 |
-| Consumer + queue | `consumer` | Backfill: when a decision is approved or revised, re-evaluate in-scope issues in bounded batches | P0 |
-| Function | `function` | Handlers for the above | P0 |
-| Byline item | `confluence:contentBylineItem` | "Decisions on this page": capture drafts from the page | P0.5 |
-| Trigger | `trigger` | `avi:confluence:created:page`, `avi:confluence:updated:page` (capture only) | P0.5 |
-| Scheduled trigger | `scheduledTrigger` | Weekly personal-data reporting (privacy API); optional reconcile | Phase 5 |
+| Module             | Key                            | Purpose                                                                                                             | Tier    |
+| ------------------ | ------------------------------ | ------------------------------------------------------------------------------------------------------------------- | ------- |
+| Issue panel        | `jira:issuePanel`              | Shows conflicts on this issue and lets the user resolve them. Also shows drafts captured from this issue's comments | P0      |
+| Global page        | `jira:globalPage`              | Decision register: list, draft review, approve, edit scope and rules, manual form                                   | P0      |
+| Project permission | `jira:projectPermission`       | Custom **"Approve decisions"** permission that admins grant in permission schemes                                   | P0      |
+| Trigger            | `trigger`                      | `avi:jira:created:issue`, `avi:jira:updated:issue`, `avi:jira:commented:issue`, with filter `ignoreSelf: true`      | P0      |
+| Consumer + queue   | `consumer`                     | Backfill: when a decision is approved or revised, re-evaluate in-scope issues in bounded batches                    | P0      |
+| Function           | `function`                     | Handlers for the above                                                                                              | P0      |
+| Byline item        | `confluence:contentBylineItem` | "Decisions on this page": capture drafts from the page                                                              | P0.5    |
+| Trigger            | `trigger`                      | `avi:confluence:created:page`, `avi:confluence:updated:page` (capture only)                                         | P0.5    |
+| Scheduled trigger  | `scheduledTrigger`             | Weekly personal-data reporting (privacy API); optional reconcile                                                    | Phase 5 |
 
 Not used: Confluence has no `pagePanel` module. Its options are `contentBylineItem`, `pageBanner`
 and `contentAction`. `pageBanner` is a possible later addition to surface Confluence conflicts (P4).
@@ -65,6 +65,7 @@ consumer: JQL page of in-scope issues (bounded batch) → evaluate → push next
 ```
 
 **Results:** `NO_CONFLICT | POSSIBLE_CONFLICT | REVIEW_REQUIRED`
+
 - `POSSIBLE_CONFLICT`: a contradiction phrase matched.
 - `REVIEW_REQUIRED`: the item is in scope and touches the decision's subject terms, but no contradiction phrase matched. Shown quietly.
 - Nothing ever blocks saving. The app only reads Jira and never writes to issues.
@@ -106,27 +107,27 @@ SELECT timeout 5 s. Forge storage is data-residency enabled (hosted-storage-data
 
 ## 6. Permissions model (server side, fail closed)
 
-| Action | Check (in resolver, `asUser()` where noted) | On error |
-|---|---|---|
-| View panel on issue | Jira only renders the panel for users who can see the issue. Resolver re-fetches the issue `asUser()` | Show nothing |
-| See decision source excerpt | `asUser()` read of the source (Jira comment or Confluence page) | Show "source restricted" without the excerpt |
-| Approve, edit, revoke a decision | Custom "Approve decisions" permission **or** `ADMINISTER_PROJECTS` on **every** project in scope (`asUser()` mypermissions) | Deny |
-| Resolve a flag | User can **edit** the issue (`asUser()` permissions check) | Deny |
-| Create a draft | Any user who can view the source item | Deny |
+| Action                           | Check (in resolver, `asUser()` where noted)                                                                                 | On error                                     |
+| -------------------------------- | --------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
+| View panel on issue              | Jira only renders the panel for users who can see the issue. Resolver re-fetches the issue `asUser()`                       | Show nothing                                 |
+| See decision source excerpt      | `asUser()` read of the source (Jira comment or Confluence page)                                                             | Show "source restricted" without the excerpt |
+| Approve, edit, revoke a decision | Custom "Approve decisions" permission **or** `ADMINISTER_PROJECTS` on **every** project in scope (`asUser()` mypermissions) | Deny                                         |
+| Resolve a flag                   | User can **edit** the issue (`asUser()` permissions check)                                                                  | Deny                                         |
+| Create a draft                   | Any user who can view the source item                                                                                       | Deny                                         |
 
 Display conditions only control what is shown. They are never used for authorization.
 Event handlers run with `asApp()`. Anything they store is shown later only through the `asUser()` checks above.
 
 ## 7. Scopes (least privilege; justify each)
 
-| Scope | Why | Tier |
-|---|---|---|
-| `read:jira-work` | Required by the issue created, updated and commented events (events-reference/jira). Also used to read issue fields and search in-scope issues with JQL | P0 |
-| `storage:app` | App storage API (scopes-forge). **VERIFY** whether Forge SQL needs it | P0 |
-| `read:confluence-content.summary` | Required by Confluence page events (events-reference/confluence) | P0.5 |
-| Confluence page-body read scope | Parse the "Decision" section when capturing. **VERIFY** the exact scope with `forge lint` | P0.5 |
-| `read:graph:project:jira`, `read:graph:team:atlassian`, `read:graph:issue:jira`, `read:graph:page:confluence`, `read:graph:user:atlassian` | Teamwork Graph reads (§9). Added only if the spike passes | P2 |
-| `report:personal-data` | Privacy API, for reporting stored account IDs (Marketplace requirement) | Phase 5 |
+| Scope                                                                                                                                      | Why                                                                                                                                                     | Tier    |
+| ------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
+| `read:jira-work`                                                                                                                           | Required by the issue created, updated and commented events (events-reference/jira). Also used to read issue fields and search in-scope issues with JQL | P0      |
+| `storage:app`                                                                                                                              | App storage API (scopes-forge). **VERIFY** whether Forge SQL needs it                                                                                   | P0      |
+| `read:confluence-content.summary`                                                                                                          | Required by Confluence page events (events-reference/confluence)                                                                                        | P0.5    |
+| Confluence page-body read scope                                                                                                            | Parse the "Decision" section when capturing. **VERIFY** the exact scope with `forge lint`                                                               | P0.5    |
+| `read:graph:project:jira`, `read:graph:team:atlassian`, `read:graph:issue:jira`, `read:graph:page:confluence`, `read:graph:user:atlassian` | Teamwork Graph reads (§9). Added only if the spike passes                                                                                               | P2      |
+| `report:personal-data`                                                                                                                     | Privacy API, for reporting stored account IDs (Marketplace requirement)                                                                                 | Phase 5 |
 
 Deliberately **not** requested: `write:jira-work` (the app never edits issues), `write:confluence-content`
 (only needed for trashed and deleted page events, which the app doesn't use), and any `external.fetch` permission.
@@ -145,13 +146,15 @@ Docs note: Preview releases of Forge SQL may report inaccurate eligibility, and 
 ## 9. Teamwork Graph (P2): what is actually possible
 
 Verified facts (call-the-teamwork-graph-api, teamwork-graph/scopes, limitations-and-considerations):
+
 - **Read only.** "All Teamwork Graph API scopes are read-only — there is no write access."
 - It's in Preview, supported, and its schema may change with one month's notice. Raw Cypher isn't available to new apps; use **curated queries** or persisted Cypher.
 - Calls are `asUser()` only, from a resolver or the bridge, and every row is permission-filtered for that user. **They can't be called from event triggers.**
-- **Installing an app with graph scopes requires an organization admin.** A missing scope fails *silently*: the query returns without that data.
+- **Installing an app with graph scopes requires an organization admin.** A missing scope fails _silently_: the query returns without that data.
 - Writing via `graph:connector` exists but is meant for **third-party** data. It's Jira-only, admins configure it as a Rovo connector, and there's no "decision" object type. **Not viable** (DECISIONS.md D-06).
 
 **Planned read integration** (curated queries, max 25 rows each):
+
 - `atlassianTeamsBySpace(spaceAri)`: "Teams affected" by a decision scoped to that Jira project.
 - `jiraWorkItemHierarchy(id)`: roll a child issue's conflicts up to its epic ("what decisions affect this epic").
 - `confluencePageOwners(id)`, `confluencePageContributors(id)`: suggest deciders when capturing from a page.

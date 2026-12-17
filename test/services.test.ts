@@ -1,0 +1,298 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import { MemoryStore, testDeps } from './memoryStore';
+import { evaluateAndRecord } from '../src/services/evaluation';
+import {
+  approveDecision,
+  captureFromJiraComment,
+  createDraft,
+  editDecision,
+  revokeDecision,
+} from '../src/services/decisions';
+import { resolveFlag } from '../src/services/resolve';
+import { UserError, type Deps } from '../src/services/deps';
+import type { WorkItem } from '../src/domain/types';
+import type { DecisionEdit } from '../src/domain/schemas';
+
+const ALICE = 'alice-1';
+const BOB = 'bob-2';
+
+const issue = (text: string, over: Partial<WorkItem> = {}): WorkItem => ({
+  type: 'jira_issue',
+  id: '10001',
+  key: 'PORT-1',
+  projectKey: 'PORT',
+  summary: 'Checkout',
+  text,
+  labels: [],
+  components: [],
+  ...over,
+});
+
+const edit = (over: Partial<DecisionEdit> = {}): DecisionEdit => ({
+  title: 'No IE11',
+  statement: 'We will not support IE11 in the portal.',
+  rationale: 'Under 0.3% of sessions.',
+  scope: { jiraProjects: ['PORT'], labels: [], components: [], confluenceSpaces: [] },
+  rules: {
+    contradictionPhrases: ['support ie11'],
+    aliases: { ie11: ['internet explorer 11'] },
+    subjectTerms: ['ie11'],
+  },
+  deciders: [ALICE],
+  ...over,
+});
+
+let store: MemoryStore;
+let deps: Deps;
+
+async function approvedDecision(over: Partial<DecisionEdit> = {}) {
+  const d = await createDraft(store, deps, edit(over), ALICE);
+  return approveDecision(store, deps, d.id, d.revision, ALICE);
+}
+
+beforeEach(() => {
+  store = new MemoryStore();
+  deps = testDeps();
+});
+
+describe('drafts are inert', () => {
+  it('a draft never produces flags', async () => {
+    await createDraft(store, deps, edit(), ALICE);
+    const s = await evaluateAndRecord(store, deps, issue('please support IE11'));
+    expect(s.evaluated).toBe(0);
+    expect(store.flags.size).toBe(0);
+  });
+});
+
+describe('idempotent evaluation', () => {
+  it('creates exactly one evaluation and one flag for duplicate event deliveries', async () => {
+    await approvedDecision();
+    const item = issue('please support IE11');
+    const first = await evaluateAndRecord(store, deps, item);
+    const second = await evaluateAndRecord(store, deps, item);
+    const third = await evaluateAndRecord(store, deps, { ...item });
+    expect(first.flagsChanged).toBe(1);
+    expect(second.duplicates).toBe(1);
+    expect(third.duplicates).toBe(1);
+    expect(store.evaluations.size).toBe(1);
+    expect(store.flags.size).toBe(1);
+  });
+
+  it('treats non-evaluated field changes (status, assignee) as duplicates', async () => {
+    await approvedDecision();
+    await evaluateAndRecord(store, deps, issue('support IE11'));
+    const withStatus: WorkItem & { status: string } = { ...issue('support IE11'), status: 'Done' };
+    const s = await evaluateAndRecord(store, deps, withStatus);
+    expect(s.duplicates).toBe(1);
+  });
+
+  it('re-evaluates when the text changes and clears the flag when the conflict is gone', async () => {
+    const d = await approvedDecision();
+    await evaluateAndRecord(store, deps, issue('support IE11'));
+    await evaluateAndRecord(store, deps, issue('use evergreen browsers only'));
+    expect((await store.getFlag('jira_issue', '10001', d.id))?.status).toBe('cleared');
+    expect(store.evaluations.size).toBe(2);
+  });
+
+  it('re-evaluates after the decision is edited (new revision)', async () => {
+    const d = await approvedDecision();
+    await evaluateAndRecord(store, deps, issue('support IE11'));
+    const edited = await editDecision(
+      store,
+      deps,
+      { ...edit(), id: d.id, expectedRevision: d.revision },
+      ALICE,
+    );
+    expect(edited.revision).toBe(d.revision + 1);
+    const s = await evaluateAndRecord(store, deps, issue('support IE11'));
+    expect(s.duplicates).toBe(0);
+    expect(store.evaluations.size).toBe(2);
+  });
+
+  it('survives a concurrent flag write by re-reading once', async () => {
+    const d = await approvedDecision();
+    let raced = false;
+    store.beforePutFlag = () => {
+      if (raced) return;
+      raced = true;
+      // A concurrent handler inserts the same open flag first.
+      store.flags.set(`jira_issue|10001|${d.id}`, {
+        itemType: 'jira_issue',
+        itemId: '10001',
+        itemKey: 'PORT-1',
+        decisionId: d.id,
+        status: 'open',
+        result: 'POSSIBLE_CONFLICT',
+        decisionRev: d.revision,
+        contentHash: 'other',
+        lastEvalKey: 'x',
+        updatedAt: 1,
+      });
+    };
+    await evaluateAndRecord(store, deps, issue('support IE11'));
+    expect(store.flags.size).toBe(1);
+    expect((await store.getFlag('jira_issue', '10001', d.id))?.status).toBe('open');
+  });
+
+  it('only evaluates in-scope projects', async () => {
+    await approvedDecision();
+    const s = await evaluateAndRecord(store, deps, issue('support IE11', { projectKey: 'OPS', id: '2' }));
+    expect(s.evaluated).toBe(0);
+  });
+});
+
+describe('capture from Jira comments', () => {
+  const src = {
+    issueId: '10001',
+    issueKey: 'PORT-1',
+    projectKey: 'PORT',
+    commentId: '555',
+    text: 'Decision: All payments go through PayGate.\nWhy: PCI scope.\nAvoid: stripe sdk, direct card capture\nLabels: payments, bad label',
+    authorAccountId: BOB,
+  };
+
+  it('creates drafts scoped to the issue project, with a link and minimal excerpt', async () => {
+    const ids = await captureFromJiraComment(store, deps, src);
+    expect(ids).toHaveLength(1);
+    const d = await store.getDecision(ids[0] as string);
+    expect(d?.status).toBe('draft');
+    expect(d?.scope.jiraProjects).toEqual(['PORT']);
+    expect(d?.rules.contradictionPhrases).toEqual(['stripe sdk', 'direct card capture']);
+    expect(d?.sourceUrl).toBe('/browse/PORT-1?focusedCommentId=555');
+    expect(d?.sourceExcerpt).toBe('Decision: All payments go through PayGate.\nWhy: PCI scope.');
+  });
+
+  it('drops invalid scope values instead of failing', async () => {
+    const [id] = await captureFromJiraComment(store, deps, src);
+    expect((await store.getDecision(id as string))?.scope.labels).toEqual([]);
+  });
+
+  it('is idempotent for re-delivered comment events', async () => {
+    await captureFromJiraComment(store, deps, src);
+    expect(await captureFromJiraComment(store, deps, src)).toEqual([]);
+    expect(store.decisions.size).toBe(1);
+  });
+});
+
+describe('approval lifecycle', () => {
+  it('approves a draft once; a stale second approval conflicts', async () => {
+    const d = await createDraft(store, deps, edit(), ALICE);
+    await approveDecision(store, deps, d.id, d.revision, ALICE);
+    await expect(approveDecision(store, deps, d.id, d.revision, BOB)).rejects.toBeInstanceOf(UserError);
+  });
+
+  it('refuses approval with empty scope or no rules', async () => {
+    const a = await createDraft(
+      store,
+      deps,
+      edit({ scope: { jiraProjects: [], labels: [], components: [], confluenceSpaces: [] } }),
+      ALICE,
+    );
+    await expect(approveDecision(store, deps, a.id, 0, ALICE)).rejects.toThrow(/project/);
+    const b = await createDraft(
+      store,
+      deps,
+      edit({ rules: { contradictionPhrases: [], aliases: {}, subjectTerms: [] } }),
+      ALICE,
+    );
+    await expect(approveDecision(store, deps, b.id, 0, ALICE)).rejects.toThrow(/phrase/);
+  });
+
+  it('rejects edits based on a stale revision', async () => {
+    const d = await approvedDecision();
+    await expect(
+      editDecision(store, deps, { ...edit(), id: d.id, expectedRevision: 0 }, ALICE),
+    ).rejects.toThrow(/changed/);
+  });
+
+  it('approving a superseding draft supersedes the old decision', async () => {
+    const old = await approvedDecision();
+    const next = await createDraft(
+      store,
+      deps,
+      edit({ supersedesId: old.id, title: 'IE11 for bank only' }),
+      ALICE,
+    );
+    await approveDecision(store, deps, next.id, 0, ALICE);
+    expect((await store.getDecision(old.id))?.status).toBe('superseded');
+    // superseded decisions no longer flag
+    const s = await evaluateAndRecord(store, deps, issue('support IE11'));
+    expect(s.evaluated).toBe(1);
+    expect(Object.keys(s.results)).toEqual([next.id]);
+  });
+
+  it('revoked decisions stop flagging', async () => {
+    const d = await approvedDecision();
+    await revokeDecision(store, deps, d.id, d.revision, 'No longer relevant', ALICE);
+    expect((await evaluateAndRecord(store, deps, issue('support IE11'))).evaluated).toBe(0);
+  });
+
+  it('writes an audit trail', async () => {
+    const d = await approvedDecision();
+    await revokeDecision(store, deps, d.id, d.revision, 'done', BOB);
+    expect(store.audit.map((a) => a.action)).toEqual(['create', 'approve', 'revoke']);
+    expect(store.audit.at(-1)?.actorAccountId).toBe(BOB);
+  });
+});
+
+describe('resolving flags', () => {
+  const base = {
+    itemType: 'jira_issue' as const,
+    itemId: '10001',
+    reason: '',
+    proposeSupersedingDecision: false,
+  };
+
+  it('records who resolved what and when', async () => {
+    const d = await approvedDecision();
+    await evaluateAndRecord(store, deps, issue('support IE11'));
+    const r = await resolveFlag(store, deps, { ...base, decisionId: d.id, action: 'acknowledge' }, BOB);
+    expect(r.status).toBe('acknowledged');
+    expect(store.resolutions[0]).toMatchObject({
+      action: 'acknowledge',
+      actorAccountId: BOB,
+      decisionRev: d.revision,
+    });
+  });
+
+  it('override can propose a superseding draft (which is inert until approved)', async () => {
+    const d = await approvedDecision();
+    await evaluateAndRecord(store, deps, issue('support IE11'));
+    const r = await resolveFlag(
+      store,
+      deps,
+      {
+        ...base,
+        decisionId: d.id,
+        action: 'override',
+        reason: 'Bank contract requires it',
+        proposeSupersedingDecision: true,
+      },
+      BOB,
+    );
+    expect(r.newDecisionId).not.toBeNull();
+    const draft = await store.getDecision(r.newDecisionId as string);
+    expect(draft).toMatchObject({ status: 'draft', supersedesId: d.id, revision: 0 });
+    expect((await store.getDecision(d.id))?.status).toBe('approved');
+  });
+
+  it('a false positive stays quiet on later edits until the rules change', async () => {
+    const d = await approvedDecision();
+    await evaluateAndRecord(store, deps, issue('support IE11'));
+    await resolveFlag(store, deps, { ...base, decisionId: d.id, action: 'false_positive' }, BOB);
+    await evaluateAndRecord(store, deps, issue('support IE11 (edited)'));
+    expect((await store.getFlag('jira_issue', '10001', d.id))?.status).toBe('false_positive');
+  });
+
+  it('rejects resolving a flag that does not exist or is already final', async () => {
+    const d = await approvedDecision();
+    await expect(
+      resolveFlag(store, deps, { ...base, decisionId: d.id, action: 'acknowledge' }, BOB),
+    ).rejects.toThrow(/No flag/);
+    await evaluateAndRecord(store, deps, issue('support IE11'));
+    await resolveFlag(store, deps, { ...base, decisionId: d.id, action: 'false_positive' }, BOB);
+    await expect(
+      resolveFlag(store, deps, { ...base, decisionId: d.id, action: 'override', reason: 'xxxxx' }, BOB),
+    ).rejects.toThrow(/can't/);
+  });
+});
