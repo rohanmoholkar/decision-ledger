@@ -15,7 +15,7 @@ Bonus targets: Rovo agents, Teamwork Graph, Marketplace, MCP (optional).
 - 22 Dec: install link, Marketplace pack, demo video, Devpost
 
 ## Current phase
-Phase 2 (P0): built, deployed to development, installed on rohanmoholkar.atlassian.net (Jira). **Waiting for the user to verify end to end on the site.**
+Phase 2 (P0): **COMPLETE and verified live** on rohanmoholkar.atlassian.net (2026-12-18). Waiting for the user's "go" to start Phase 4 (Teamwork Graph spike). Phase 3 (Rovo) is skipped.
 
 ## Done
 
@@ -41,9 +41,14 @@ Phase 2 (P0): built, deployed to development, installed on rohanmoholkar.atlassi
 - Lesson: tsconfig must not set `noEmit`, because Forge's ts-loader uses it.
 - Scope: `storage:app` removed (SQL docs don't require it; verified working without it). Only `read:jira-work` is requested.
 
+- 2026-12-18: Live E2E verified (Claude drove the user's Chrome at the user's request): comment on KAN-1 became a draft; approved; KAN-4 flagged on create; rule tuned to rev 2 and backfill escalated KAN-4 to POSSIBLE_CONFLICT; override with reason recorded (who/when) and a superseding "Revisit:" draft created.
+- Bugs found live and fixed: Forge SQL `LIMIT ?` (bound as a string), so LIMIT is now inlined as a clamped int. Controlled UI Kit inputs dropped fast keystrokes, so inputs are now uncontrolled (defaultValue + key) with functional state updates. Dates shown in the viewer's local time. Duplicate page heading removed.
+- Known UX notes for the demo: "Add IE11 support" needs the phrase "ie11 support" (word order matters, by design).
+
 ## Next
-1. User verifies P0 live (script in chat): capture a draft from a comment, approve it, create a conflicting issue, see the flag, resolve it.
-2. Fix whatever the live test finds. Then Phase 3 is skipped (no Rovo). Next is Phase 4 (Teamwork Graph spike), then Confluence capture (P0.5).
+1. Phase 4: Teamwork Graph access spike (echo query as the user), then read integration if it works.
+2. P0.5: Confluence capture (byline item + page events).
+3. Phase 5: hardening, docs, seed data, CI. Phase 6: distribution and submission pack.
 
 ## Open questions
 

@@ -309,7 +309,7 @@ function App() {
                 </Label>
                 <TextArea
                   id="reason"
-                  value={reason}
+                  defaultValue=""
                   maxLength={1000}
                   onChange={(e) => {
                     setReason(valueOf(e));

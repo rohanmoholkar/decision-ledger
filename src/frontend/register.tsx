@@ -124,6 +124,8 @@ function Editor({ id, projects, onDone }: { id: string | null; projects: Project
   const [decision, setDecision] = useState<Decision | null>(null);
   const [canApprove, setCanApprove] = useState(false);
   const [form, setForm] = useState<FormState>(emptyForm);
+  const [formVersion, setFormVersion] = useState(0);
+  const formKey = `v${formVersion}`;
   const [loading, setLoading] = useState(id !== null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ kind: 'error' | 'success'; text: string } | null>(null);
@@ -140,6 +142,7 @@ function Editor({ id, projects, onDone }: { id: string | null; projects: Project
     setDecision(r.data.decision);
     setCanApprove(r.data.canApprove);
     setForm(toForm(r.data.decision));
+    setFormVersion((n) => n + 1);
   }, []);
 
   const load = useCallback(
@@ -163,8 +166,11 @@ function Editor({ id, projects, onDone }: { id: string | null; projects: Project
     };
   }, [id, apply]);
 
+  // Inputs are uncontrolled (defaultValue): UI Kit round-trips each keystroke, so a controlled
+  // value lags and overwrites fast typing. Functional updates avoid stale-closure lost edits.
   const set = (k: keyof FormState) => (e: { target: { value?: unknown } }) => {
-    setForm({ ...form, [k]: valueOf(e) });
+    const v = valueOf(e);
+    setForm((f) => ({ ...f, [k]: v }));
   };
 
   const save = async () => {
@@ -260,7 +266,8 @@ function Editor({ id, projects, onDone }: { id: string | null; projects: Project
       <Field id="title" label="Title">
         <Textfield
           id="title"
-          value={form.title}
+          key={formKey}
+          defaultValue={form.title}
           maxLength={200}
           onChange={set('title')}
           isReadOnly={!editable}
@@ -269,7 +276,8 @@ function Editor({ id, projects, onDone }: { id: string | null; projects: Project
       <Field id="statement" label="Decision (what we decided)">
         <TextArea
           id="statement"
-          value={form.statement}
+          key={formKey}
+          defaultValue={form.statement}
           maxLength={500}
           onChange={set('statement')}
           isReadOnly={!editable}
@@ -278,7 +286,8 @@ function Editor({ id, projects, onDone }: { id: string | null; projects: Project
       <Field id="rationale" label="Why">
         <TextArea
           id="rationale"
-          value={form.rationale}
+          key={formKey}
+          defaultValue={form.rationale}
           maxLength={2000}
           onChange={set('rationale')}
           isReadOnly={!editable}
@@ -291,16 +300,29 @@ function Editor({ id, projects, onDone }: { id: string | null; projects: Project
         label="Jira projects"
         help={`Comma-separated project keys, or * for all. Yours: ${projects.map((p) => p.key).join(', ') || 'loading…'}`}
       >
-        <Textfield id="projects" value={form.projects} onChange={set('projects')} isReadOnly={!editable} />
+        <Textfield
+          id="projects"
+          key={formKey}
+          defaultValue={form.projects}
+          onChange={set('projects')}
+          isReadOnly={!editable}
+        />
       </Field>
       <Inline space="space.200" grow="fill">
         <Field id="labels" label="Only issues with these labels (optional)">
-          <Textfield id="labels" value={form.labels} onChange={set('labels')} isReadOnly={!editable} />
+          <Textfield
+            id="labels"
+            key={formKey}
+            defaultValue={form.labels}
+            onChange={set('labels')}
+            isReadOnly={!editable}
+          />
         </Field>
         <Field id="components" label="Only these components (optional)">
           <Textfield
             id="components"
-            value={form.components}
+            key={formKey}
+            defaultValue={form.components}
             onChange={set('components')}
             isReadOnly={!editable}
           />
@@ -318,17 +340,35 @@ function Editor({ id, projects, onDone }: { id: string | null; projects: Project
         label="Contradiction phrases (one per line)"
         help="Work containing one of these is flagged as a possible conflict."
       >
-        <TextArea id="phrases" value={form.phrases} onChange={set('phrases')} isReadOnly={!editable} />
+        <TextArea
+          id="phrases"
+          key={formKey}
+          defaultValue={form.phrases}
+          onChange={set('phrases')}
+          isReadOnly={!editable}
+        />
       </Field>
       <Field id="aliases" label="Aliases (one per line: term = other spelling, other spelling)">
-        <TextArea id="aliases" value={form.aliases} onChange={set('aliases')} isReadOnly={!editable} />
+        <TextArea
+          id="aliases"
+          key={formKey}
+          defaultValue={form.aliases}
+          onChange={set('aliases')}
+          isReadOnly={!editable}
+        />
       </Field>
       <Field
         id="subjects"
         label="Subject terms (comma-separated)"
         help="Work mentioning these without a contradiction is marked “review suggested”."
       >
-        <Textfield id="subjects" value={form.subjects} onChange={set('subjects')} isReadOnly={!editable} />
+        <Textfield
+          id="subjects"
+          key={formKey}
+          defaultValue={form.subjects}
+          onChange={set('subjects')}
+          isReadOnly={!editable}
+        />
       </Field>
 
       <Heading size="small">Deciders</Heading>
@@ -341,7 +381,7 @@ function Editor({ id, projects, onDone }: { id: string | null; projects: Project
                 spacing="compact"
                 appearance="subtle"
                 onClick={() => {
-                  setForm({ ...form, deciders: form.deciders.filter((x) => x !== a) });
+                  setForm((f) => ({ ...f, deciders: f.deciders.filter((x) => x !== a) }));
                 }}
               >
                 Remove
@@ -356,8 +396,12 @@ function Editor({ id, projects, onDone }: { id: string | null; projects: Project
           name="decider"
           onChange={(u: { id?: string } | null) => {
             // Runtime may send null when the picker is cleared, despite the declared type.
-            if (u?.id && !form.deciders.includes(u.id))
-              setForm({ ...form, deciders: [...form.deciders, u.id] });
+            const id = u?.id;
+            if (id)
+              setForm((f) => ({
+                ...f,
+                deciders: f.deciders.includes(id) ? f.deciders : [...f.deciders, id],
+              }));
           }}
         />
       )}
@@ -368,7 +412,7 @@ function Editor({ id, projects, onDone }: { id: string | null; projects: Project
           <TextArea
             id="sample"
             placeholder="Paste an issue summary or description"
-            value={sample}
+            defaultValue=""
             onChange={(e) => {
               setSample(valueOf(e));
             }}
@@ -468,7 +512,7 @@ function Editor({ id, projects, onDone }: { id: string | null; projects: Project
                 <Label labelFor="revokeReason">Reason (required)</Label>
                 <TextArea
                   id="revokeReason"
-                  value={revokeReason}
+                  defaultValue=""
                   onChange={(e) => {
                     setRevokeReason(valueOf(e));
                   }}
@@ -593,8 +637,7 @@ function App() {
   const by = (s: Decision['status']) => (rows ?? []).filter((d) => d.status === s);
   return (
     <Stack space="space.200">
-      <Inline spread="space-between" alignBlock="center">
-        <Heading size="large">Decision Ledger</Heading>
+      <Inline alignInline="end">
         <Button
           appearance="primary"
           onClick={() => {
