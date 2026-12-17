@@ -47,7 +47,8 @@ Phase 4 (Teamwork Graph): **spike done, findings reported. Waiting for the user'
 
 - 2026-12-18: Phase 4 spike. Gate 4A approved by the user. Added read-only scopes read:graph:issue:jira, read:graph:project:jira, read:graph:team:atlassian; install upgraded (v4.0.0, still "eligible for Runs on Atlassian").
   Findings on the Free site: `echo` OK. `jiraSpaceWorkItems(project ARI)` returns real data (KAN-1..4). ARI formats confirmed: `ari:cloud:jira:{cloudId}:issue/{id}` and `:project/{id}`. `atlassianTeamsBySpace` OK but empty (no teams linked). `jiraWorkItemHierarchy` with no `kinds` returns empty even after linking KAN-4 to KAN-1; any `kinds` argument fails with "In evaluation not implemented yet" (Preview limitation). Queries must be named `[company]_[operation]`.
-- Observed: Jira's link dialog said "Rovo is searching Teamwork Graph", so some Rovo may exist on this site. Worth re-checking for P1.
+- 2026-12-18 Rovo check (read-only browse of the site and admin): admin > AI and Rovo > Access says "Rovo features are available for all apps" and the overview shows a Rovo credits meter (0 used). But the site has **no Rovo Chat / agents entry** (not in the Jira app switcher, the Home sidebar, or the Jira top bar). Conclusion: platform AI features exist, but agents are not usable here, so P1 stays out unless the user upgrades or uses a demo site.
+- 2026-12-18 **Confluence is NOT on rohanmoholkar.atlassian.net.** The app switcher and Home list only Jira, Analytics, Assets, Teams (JPD as a trial). Confluence capture (P0.5) needs Confluence added to the site, which is the user's decision.
 
 ## Next
 1. Phase 4: Teamwork Graph access spike (echo query as the user), then read integration if it works.
