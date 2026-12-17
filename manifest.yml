@@ -1,4 +1,7 @@
 modules:
+  sql:
+    - key: main
+      engine: mysql
   jira:globalPage:
     - key: decision-register
       resource: ui

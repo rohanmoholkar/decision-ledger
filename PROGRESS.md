@@ -15,8 +15,7 @@ Bonus targets: Rovo agents, Teamwork Graph, Marketplace, MCP (optional).
 - 22 Dec: install link, Marketplace pack, demo video, Devpost
 
 ## Current phase
-
-Phase 1: design docs written (2026-12-18). Waiting for user "go" to start Phase 2 (P0 build).
+Phase 2 (P0): built, deployed to development, installed on rohanmoholkar.atlassian.net (Jira). **Waiting for the user to verify end to end on the site.**
 
 ## Done
 
@@ -35,10 +34,16 @@ Phase 1: design docs written (2026-12-18). Waiting for user "go" to start Phase 
 
 - 2026-12-18: Phase 1 research done. Wrote ARCHITECTURE.md and DECISIONS.md (D-01 to D-10).
 
-## Next
+- 2026-12-18: Created private Developer Space "Decision Ledger" (33a92200-…). User authorized accepting Forge terms. `forge create` registered app 58fad6e7-9926-4d51-8fda-22d9038ce53b (preset jira-global-page-issue-panel).
+- 2026-12-18: P0 implemented in TypeScript: matcher, idempotent evaluation, Forge SQL store, triggers, queues, UI Kit panel and register. 84 Vitest tests passing; tsc, ESLint and Prettier clean; forge lint clean.
+- 2026-12-18: Deployed to development (v3.0.0; "eligible for Runs on Atlassian"). Installed in Jira on rohanmoholkar.atlassian.net. Migrations applied (5).
+- Lesson: Forge SQL needs a `sql` module (`engine: mysql`) in the manifest, or calls fail with INVALID_CAPABILITY. Adding it forced a major version (approved for development only).
+- Lesson: tsconfig must not set `noEmit`, because Forge's ts-loader uses it.
+- Scope: `storage:app` removed (SQL docs don't require it; verified working without it). Only `read:jira-work` is requested.
 
-1. Phase 2 (after "go"): `forge create` (UI Kit template), set up TS, Zod, Vitest, ESLint and Prettier. Write matcher and idempotency tests first. Implement P0.
-2. HUMAN GATE 2A before register, deploy and install.
+## Next
+1. User verifies P0 live (script in chat): capture a draft from a comment, approve it, create a conflicting issue, see the flag, resolve it.
+2. Fix whatever the live test finds. Then Phase 3 is skipped (no Rovo). Next is Phase 4 (Teamwork Graph spike), then Confluence capture (P0.5).
 
 ## Open questions
 
