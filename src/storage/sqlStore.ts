@@ -133,18 +133,24 @@ const hitsSchema = z.array(
   }),
 );
 
+/**
+ * LIMIT is inlined because bound parameters arrive as strings, which MySQL rejects in LIMIT.
+ * Safe: the value is always a clamped integer produced here, never user text.
+ */
+const safeLimit = (n: number, max: number): number =>
+  Math.min(Math.max(Math.trunc(Number.isFinite(n) ? n : 1), 1), max);
+
 const ts = (iso: string | null) => (iso === null ? null : Date.parse(iso));
 
 export class SqlStore implements Store {
   async listDecisions(status: DecisionStatus | 'all', limit: number): Promise<Decision[]> {
-    const capped = Math.min(Math.max(limit, 1), 500);
+    const capped = safeLimit(limit, 500);
     const r =
       status === 'all'
-        ? await rows('SELECT * FROM decisions ORDER BY updated_at DESC LIMIT ?', capped)
+        ? await rows(`SELECT * FROM decisions ORDER BY updated_at DESC LIMIT ${capped}`)
         : await rows(
-            'SELECT * FROM decisions WHERE status = ? ORDER BY updated_at DESC LIMIT ?',
+            `SELECT * FROM decisions WHERE status = ? ORDER BY updated_at DESC LIMIT ${capped}`,
             status,
-            capped,
           );
     return r.map(toDecision);
   }
@@ -324,10 +330,9 @@ export class SqlStore implements Store {
 
   async listResolutionsForItem(itemType: ItemType, itemId: string, limit: number): Promise<Resolution[]> {
     const r = await rows(
-      'SELECT * FROM resolutions WHERE item_type = ? AND item_id = ? ORDER BY created_at DESC LIMIT ?',
+      `SELECT * FROM resolutions WHERE item_type = ? AND item_id = ? ORDER BY created_at DESC LIMIT ${safeLimit(limit, 100)}`,
       itemType,
       itemId,
-      Math.min(Math.max(limit, 1), 100),
     );
     return r.map((raw) => {
       const x = resolutionRow.parse(raw);

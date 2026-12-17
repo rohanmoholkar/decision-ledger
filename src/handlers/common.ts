@@ -45,7 +45,9 @@ export async function safely<T>(fn: () => Promise<T>): Promise<Result<T>> {
         },
       };
     }
-    console.error('resolver failed', e instanceof Error ? e.message : 'unknown');
+    const detail = e instanceof Error ? `${e.name}: ${e.message}` : 'unknown';
+    const code = typeof e === 'object' && e !== null && 'code' in e ? String(e.code) : '';
+    console.error('resolver failed', detail, code);
     return { ok: false, error: { code: 'INTERNAL', message: 'Something went wrong. Please try again.' } };
   }
 }
