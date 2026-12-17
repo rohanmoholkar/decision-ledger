@@ -9,6 +9,14 @@ import { realDeps, UserError } from '../services/deps';
 import { evaluateAndRecord } from '../services/evaluation';
 import { SqlStore } from '../storage/sqlStore';
 import { parseContext, requireIssue, safely, type ResolverContext } from './common';
+import {
+  echo,
+  relatedWorkItems,
+  teamsForProject,
+  type GraphTeam,
+  type Probe,
+  type RelatedWorkItem,
+} from '../twg/graph';
 
 const store = new SqlStore();
 
@@ -144,6 +152,44 @@ resolver.define('resolveFlag', ({ payload, context }) =>
       ctx.accountId,
     );
     return { ...r, state: await loadState(ctx) };
+  }),
+);
+
+export interface GraphContext {
+  echo: Probe<string>;
+  related: Probe<RelatedWorkItem[]>;
+  teams: Probe<GraphTeam[]>;
+}
+
+/** Teamwork Graph read (as the viewing user). Never blocks the panel; failures are reported, not thrown. */
+resolver.define('getGraphContext', ({ context }) =>
+  safely(async (): Promise<GraphContext> => {
+    const ctx = parseContext(context);
+    const issue = requireIssue(ctx);
+    if (!(await getIssue('user', issue.id)))
+      throw new UserError('FORBIDDEN', 'You do not have access to this issue');
+    const cloudId = ctx.cloudId;
+    const projectId = ctx.extension?.project?.id;
+    if (cloudId === undefined) {
+      const missing = { ok: false as const, reason: 'Site id not available in this context' };
+      return { echo: missing, related: missing, teams: missing };
+    }
+    const [e, related, teams] = await Promise.all([
+      echo(),
+      relatedWorkItems(cloudId, issue.id),
+      projectId !== undefined
+        ? teamsForProject(cloudId, projectId)
+        : Promise.resolve({ ok: false as const, reason: 'Project id not available' }),
+    ]);
+    console.info(
+      'twg probe',
+      JSON.stringify({
+        echo: e.ok ? 'ok' : e.reason,
+        related: related.ok ? related.data.length : related.reason,
+        teams: teams.ok ? teams.data.length : teams.reason,
+      }),
+    );
+    return { echo: e, related, teams };
   }),
 );
 

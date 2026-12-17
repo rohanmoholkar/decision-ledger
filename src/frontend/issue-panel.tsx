@@ -26,7 +26,7 @@ import ForgeReconciler, {
 } from '@forge/react';
 import { call, valueOf } from './api';
 import { formatDate, RESULT_LABEL, STATUS_LABEL } from './format';
-import type { PanelFlag, PanelState } from '../handlers/panelResolver';
+import type { GraphContext, PanelFlag, PanelState } from '../handlers/panelResolver';
 
 const card = xcss({
   borderColor: 'color.border',
@@ -138,6 +138,43 @@ function FlagCard({
   );
 }
 
+function GraphSection({ graph }: { graph: GraphContext | null }) {
+  if (graph === null) return <Spinner size="small" label="Loading Teamwork Graph context" />;
+  if (!graph.echo.ok) {
+    return <Text>Teamwork Graph context unavailable here ({graph.echo.reason}).</Text>;
+  }
+  return (
+    <Stack space="space.100">
+      <Heading size="xsmall">Connected work (Teamwork Graph)</Heading>
+      {graph.teams.ok ? (
+        graph.teams.data.length > 0 ? (
+          <Text>Teams linked to this project: {graph.teams.data.map((t) => t.name).join(', ')}</Text>
+        ) : (
+          <Text>No teams are linked to this project in the graph.</Text>
+        )
+      ) : (
+        <Text>Teams: unavailable ({graph.teams.reason})</Text>
+      )}
+      {graph.related.ok ? (
+        graph.related.data.length > 0 ? (
+          <Stack space="space.050">
+            <Text>Related work you can see:</Text>
+            {graph.related.data.map((w) => (
+              <Text key={w.key}>
+                • {w.url !== null ? <Link href={w.url}>{w.key}</Link> : w.key} {w.summary}
+              </Text>
+            ))}
+          </Stack>
+        ) : (
+          <Text>No parent, child or linked work items found in the graph.</Text>
+        )
+      ) : (
+        <Text>Related work: unavailable ({graph.related.reason})</Text>
+      )}
+    </Stack>
+  );
+}
+
 function App() {
   const [state, setState] = useState<PanelState | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -146,6 +183,7 @@ function App() {
   const [reason, setReason] = useState('');
   const [propose, setPropose] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const [graph, setGraph] = useState<GraphContext | null>(null);
 
   const load = useCallback(async (fn: 'getIssueState' | 'recheckIssue') => {
     setBusy(true);
@@ -163,6 +201,11 @@ function App() {
       if (!active) return;
       if (r.ok) setState(r.data);
       else setError(r.error.message);
+    });
+    void call<GraphContext>('getGraphContext').then((r) => {
+      if (!active) return;
+      const failed = { ok: false as const, reason: r.ok ? '' : r.error.message };
+      setGraph(r.ok ? r.data : { echo: failed, related: failed, teams: failed });
     });
     return () => {
       active = false;
@@ -251,6 +294,7 @@ function App() {
               </Stack>
             </SectionMessage>
           )}
+          <GraphSection graph={graph} />
           {state.history.length > 0 && (
             <Stack space="space.050">
               <Heading size="xsmall">Recent resolutions</Heading>

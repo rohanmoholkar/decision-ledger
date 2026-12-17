@@ -7,10 +7,14 @@ export type Result<T> = { ok: true; data: T } | { ok: false; error: { code: stri
 /** Resolver context is untyped (`any`) upstream: validate the parts we rely on. */
 const contextSchema = z.object({
   accountId,
+  cloudId: z
+    .string()
+    .regex(/^[A-Za-z0-9-]{1,64}$/)
+    .optional(),
   extension: z
     .object({
       issue: z.object({ id: z.coerce.string().regex(/^\d+$/), key: z.string() }).optional(),
-      project: z.object({ key: z.string() }).optional(),
+      project: z.object({ key: z.string(), id: z.coerce.string().regex(/^\d+$/).optional() }).optional(),
     })
     .loose()
     .optional(),

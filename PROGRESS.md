@@ -15,7 +15,7 @@ Bonus targets: Rovo agents, Teamwork Graph, Marketplace, MCP (optional).
 - 22 Dec: install link, Marketplace pack, demo video, Devpost
 
 ## Current phase
-Phase 2 (P0): **COMPLETE and verified live** on rohanmoholkar.atlassian.net (2026-12-18). Waiting for the user's "go" to start Phase 4 (Teamwork Graph spike). Phase 3 (Rovo) is skipped.
+Phase 4 (Teamwork Graph): **spike done, findings reported. Waiting for the user's choice** of what to build.
 
 ## Done
 
@@ -44,6 +44,10 @@ Phase 2 (P0): **COMPLETE and verified live** on rohanmoholkar.atlassian.net (202
 - 2026-12-18: Live E2E verified (Claude drove the user's Chrome at the user's request): comment on KAN-1 became a draft; approved; KAN-4 flagged on create; rule tuned to rev 2 and backfill escalated KAN-4 to POSSIBLE_CONFLICT; override with reason recorded (who/when) and a superseding "Revisit:" draft created.
 - Bugs found live and fixed: Forge SQL `LIMIT ?` (bound as a string), so LIMIT is now inlined as a clamped int. Controlled UI Kit inputs dropped fast keystrokes, so inputs are now uncontrolled (defaultValue + key) with functional state updates. Dates shown in the viewer's local time. Duplicate page heading removed.
 - Known UX notes for the demo: "Add IE11 support" needs the phrase "ie11 support" (word order matters, by design).
+
+- 2026-12-18: Phase 4 spike. Gate 4A approved by the user. Added read-only scopes read:graph:issue:jira, read:graph:project:jira, read:graph:team:atlassian; install upgraded (v4.0.0, still "eligible for Runs on Atlassian").
+  Findings on the Free site: `echo` OK. `jiraSpaceWorkItems(project ARI)` returns real data (KAN-1..4). ARI formats confirmed: `ari:cloud:jira:{cloudId}:issue/{id}` and `:project/{id}`. `atlassianTeamsBySpace` OK but empty (no teams linked). `jiraWorkItemHierarchy` with no `kinds` returns empty even after linking KAN-4 to KAN-1; any `kinds` argument fails with "In evaluation not implemented yet" (Preview limitation). Queries must be named `[company]_[operation]`.
+- Observed: Jira's link dialog said "Rovo is searching Teamwork Graph", so some Rovo may exist on this site. Worth re-checking for P1.
 
 ## Next
 1. Phase 4: Teamwork Graph access spike (echo query as the user), then read integration if it works.

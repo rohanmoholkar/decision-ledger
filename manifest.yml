@@ -79,6 +79,9 @@ resources:
 permissions:
   scopes:
     - read:jira-work
+    - read:graph:issue:jira
+    - read:graph:project:jira
+    - read:graph:team:atlassian
 app:
   runtime:
     name: nodejs26.x
