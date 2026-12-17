@@ -30,10 +30,12 @@ export const formatAliases = (a: Record<string, string[]>): string =>
     .map(([k, v]) => `${k} = ${v.join(', ')}`)
     .join('\n');
 
-export const formatDate = (iso: string | number | null): string => {
+/** Calendar date in the viewer's local time zone (UI Kit code runs in the browser). */
+export const formatDate = (iso: string | number | null, timeZone?: string): string => {
   if (iso === null) return '';
   const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? '' : d.toISOString().slice(0, 10);
+  if (Number.isNaN(d.getTime())) return '';
+  return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone });
 };
 
 export const RESULT_LABEL: Record<string, { text: string; appearance: 'removed' | 'moved' | 'success' }> = {

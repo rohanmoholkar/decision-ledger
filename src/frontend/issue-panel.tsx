@@ -61,7 +61,7 @@ function FlagCard({
           <Lozenge appearance={status.appearance}>{status.text}</Lozenge>
         </Inline>
         <Heading size="small">{d.title}</Heading>
-        <Text>{d.statement}</Text>
+        {d.statement.trim() !== d.title.trim() && <Text>{d.statement}</Text>}
         {d.rationale !== '' && (
           <Text>
             <Text as="strong">Why: </Text>
@@ -99,7 +99,6 @@ function FlagCard({
           <Text>Source: you don't have access to where this decision was made.</Text>
         ) : d.source !== null ? (
           <Stack space="space.050">
-            {d.source.excerpt !== '' && <Text>“{d.source.excerpt}”</Text>}
             <Link href={d.source.url}>Open where this was decided</Link>
           </Stack>
         ) : null}

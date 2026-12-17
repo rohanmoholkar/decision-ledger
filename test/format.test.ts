@@ -17,7 +17,8 @@ describe('form helpers', () => {
   });
 
   it('formats dates safely', () => {
-    expect(formatDate('2026-12-18T10:00:00.000Z')).toBe('2026-12-18');
+    expect(formatDate('2026-12-17T22:54:00.000Z', 'Asia/Kolkata')).toBe('18 Dec 2026');
+    expect(formatDate('2026-12-17T22:54:00.000Z', 'UTC')).toBe('17 Dec 2026');
     expect(formatDate(null)).toBe('');
     expect(formatDate('not a date')).toBe('');
   });
