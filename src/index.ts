@@ -3,3 +3,4 @@ export { handler as panelResolver } from './handlers/panelResolver';
 export { handler as registerResolver } from './handlers/registerResolver';
 export { onIssueChanged, onIssueCommented } from './handlers/events';
 export { enqueueMigrations, runMigrationConsumer, runBackfillConsumer } from './handlers/queues';
+export { searchDecisions, explainDecision, checkText, decisionsAffectingIssue } from './handlers/rovoActions';

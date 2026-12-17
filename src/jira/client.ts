@@ -60,8 +60,9 @@ export async function searchIssuesPage(
   jql: string,
   nextPageToken: string | undefined,
   maxResults = 50,
+  who: Actor = 'app',
 ): Promise<{ items: WorkItem[]; nextPageToken: string | undefined }> {
-  const res = await api.asApp().requestJira(route`/rest/api/3/search/jql`, {
+  const res = await requester(who).requestJira(route`/rest/api/3/search/jql`, {
     method: 'POST',
     headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
     body: JSON.stringify({

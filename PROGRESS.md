@@ -15,7 +15,7 @@ Bonus targets: Rovo agents, Teamwork Graph, Marketplace, MCP (optional).
 - 22 Dec: install link, Marketplace pack, demo video, Devpost
 
 ## Current phase
-Phase 4 (Teamwork Graph): **spike done, findings reported. Waiting for the user's choice** of what to build.
+P1 (Rovo) **working on the demo site** (2026-12-18). Next: Decision impact view (TWG), Confluence capture on the demo site, then hardening, docs and submission.
 
 ## Done
 
@@ -50,6 +50,11 @@ Phase 4 (Teamwork Graph): **spike done, findings reported. Waiting for the user'
 - 2026-12-18 Rovo check (read-only browse of the site and admin): admin > AI and Rovo > Access says "Rovo features are available for all apps" and the overview shows a Rovo credits meter (0 used). But the site has **no Rovo Chat / agents entry** (not in the Jira app switcher, the Home sidebar, or the Jira top bar). Conclusion: platform AI features exist, but agents are not usable here, so P1 stays out unless the user upgrades or uses a demo site.
 - 2026-12-18 **Confluence is NOT on rohanmoholkar.atlassian.net.** The app switcher and Home list only Jira, Analytics, Assets, Teams (JPD as a trial). Confluence capture (P0.5) needs Confluence added to the site, which is the user's decision.
 
+- 2026-12-18: User chose the demo site. `forge site provision` gave **https://one-atlas-g0c6l.atlassian.net** (enterprise Jira, Confluence, JSM and Rovo; expires 2027-03-17). App installed there in Jira (development).
+- 2026-12-18: P1 built: 4 read-only Rovo actions (search-decisions, explain-decision, check-text-against-decisions, decisions-affecting-issue), the `rovo:agent` "Decision Ledger", a reusable `rovo:skill` decision-check (Preview), and `app.rovo` metadata. New scope read:jira-user (decider names). v5.0.0 is still eligible for Runs on Atlassian.
+- 2026-12-18: **P1 verified live on the demo site**: created and approved "All payments go through PayGate" (PLAT, MOB). In Rovo Chat the Decision Ledger agent answered a plan check with POSSIBLE_CONFLICT, the matched phrase "stripe sdk", what/why/who/when, next steps, and the matching caveat, without deciding anything.
+- The main site (rohanmoholkar) is still on the older major version. It needs `forge install --upgrade` (adds read:jira-user) when the user OKs it.
+
 ## Next
 1. Phase 4: Teamwork Graph access spike (echo query as the user), then read integration if it works.
 2. P0.5: Confluence capture (byline item + page events).
@@ -67,7 +72,7 @@ Phase 4 (Teamwork Graph): **spike done, findings reported. Waiting for the user'
 - 2026-12-18: GitHub repo https://github.com/rohanmoholkar/decision-ledger is **private** (user's choice). Make it public before Devpost only with the user's OK.
 
 - 2026-12-18: Repo and package name `decision-ledger`. Product name "Decision Ledger". The local folder stays `atlassian`.
-- 2026-12-18: **Rovo dropped (user decision).** The site has no Rovo, and we won't provision a demo site. P1 is out of scope. Do not claim the Rovo bonus.
+- 2026-12-18: ~~Rovo dropped~~ **Reversed**: the user chose to provision a demo site; P1 is back in scope and works there.
 - 2026-12-18: Develop on rohanmoholkar.atlassian.net, which has Jira and Confluence.
 - Use Node 24.x LTS locally, pinned in .nvmrc. Docs (updated 2026-11-26): the CLI supports 22.x (22.23.4 or later) and 24.x (24.22.1 or later). Recommended install route on macOS is nvm.
 

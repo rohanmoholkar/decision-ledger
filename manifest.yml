@@ -52,7 +52,97 @@ modules:
     - key: backfill-consumer
       queue: decision-backfill
       function: run-backfill
+  rovo:agent:
+    - key: decision-ledger-agent
+      name: Decision Ledger
+      description: Answers why your team decided something, which decisions affect a piece of work, and whether a plan contradicts an approved decision.
+      icon: resource:icons;decision-ledger.svg
+      prompt: resource:agent;prompt.md
+      conversationStarters:
+        - What decisions affect this issue?
+        - Why did we make the decisions in this project?
+        - Does this plan contradict anything we decided?
+      actions:
+        - search-decisions
+        - explain-decision
+        - check-text-against-decisions
+        - decisions-affecting-issue
+      skills:
+        - decision-check
+  rovo:skill:
+    - key: decision-check
+      source:
+        dir: skills/decision-check
+      dependencies:
+        tools:
+          - search-decisions
+          - explain-decision
+          - check-text-against-decisions
+          - decisions-affecting-issue
+  action:
+    - key: search-decisions
+      name: Search decisions
+      function: action-search
+      actionVerb: GET
+      description: Find approved team decisions the user can see. Use words from the user's question as the query, and a Jira project key to narrow the results.
+      inputs:
+        query:
+          title: Search words
+          type: string
+          required: false
+          description: Words describing the decision, for example "IE11" or "payments provider"
+        projectKey:
+          title: Jira project key
+          type: string
+          required: false
+          description: Only decisions scoped to this Jira project, for example KAN
+    - key: explain-decision
+      name: Explain a decision
+      function: action-explain
+      actionVerb: GET
+      description: Get the full record of one approved decision (what was decided, why, who decided and approved it, when, and a link to where it was decided).
+      inputs:
+        decision:
+          title: Decision
+          type: string
+          required: true
+          description: The decision id, or words from its title
+    - key: check-text-against-decisions
+      name: Check text against decisions
+      function: action-check
+      actionVerb: GET
+      description: Check a plan, ticket draft or proposal against approved decisions using deterministic phrase matching. Returns possible conflicts with the matched phrase. It does not store anything.
+      inputs:
+        text:
+          title: Text to check
+          type: string
+          required: true
+          description: The plan or work description to check, quoted exactly as the user gave it
+        projectKey:
+          title: Jira project key
+          type: string
+          required: false
+          description: The Jira project the work belongs to, for example KAN
+    - key: decisions-affecting-issue
+      name: Decisions affecting an issue
+      function: action-affecting
+      actionVerb: GET
+      description: List the approved decisions that apply to a Jira issue and any conflict flags on it, including flags on its child issues when it is an epic.
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          required: false
+          description: The Jira issue key, for example KAN-4. Leave empty to use the issue being viewed.
   function:
+    - key: action-search
+      handler: index.searchDecisions
+    - key: action-explain
+      handler: index.explainDecision
+    - key: action-check
+      handler: index.checkText
+    - key: action-affecting
+      handler: index.decisionsAffectingIssue
     - key: register-resolver
       handler: index.registerResolver
     - key: panel-resolver
@@ -76,13 +166,24 @@ resources:
     path: src/frontend/issue-panel.tsx
   - key: icons
     path: assets/icons
+  - key: agent
+    path: assets/agent
 permissions:
   scopes:
     - read:jira-work
+    - read:jira-user
     - read:graph:issue:jira
     - read:graph:project:jira
     - read:graph:team:atlassian
 app:
+  rovo:
+    tag: declgr
+    description: Check work against approved team decisions and explain why they were made
+    keywords:
+      - decisions
+      - conflicts
+      - adr
+      - governance
   runtime:
     name: nodejs26.x
     memoryMB: 256
