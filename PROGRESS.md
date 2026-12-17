@@ -54,6 +54,7 @@ Phase 2 (P0): built, deployed to development, installed on rohanmoholkar.atlassi
 - Is Rovo enabled on the site? Is there a JSM or Bitbucket workspace?
 
 ## Decisions made
+- 2026-12-18: GitHub repo https://github.com/rohanmoholkar/decision-ledger is **private** (user's choice). Make it public before Devpost only with the user's OK.
 
 - 2026-12-18: Repo and package name `decision-ledger`. Product name "Decision Ledger". The local folder stays `atlassian`.
 - 2026-12-18: **Rovo dropped (user decision).** The site has no Rovo, and we won't provision a demo site. P1 is out of scope. Do not claim the Rovo bonus.
