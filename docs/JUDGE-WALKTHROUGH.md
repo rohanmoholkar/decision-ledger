@@ -1,6 +1,6 @@
 # Judge walkthrough (about 10 minutes)
 
-> Status: written 2026-12-18 and checked step by step on the development install (see `docs/evidence/walkthrough/`). Production is deployed; this will be re-run from a clean production install via the installation link before submission.
+> Status: verified 2026-12-18 from a clean **production** install via the installation link on a Jira Free site (rohanmoholkar.atlassian.net): install → register loads → `Decision:` comment becomes a draft → approve → new issue flagged as Possible conflict. The Rovo steps were verified on a Rovo-enabled site (development install).
 
 ## What you need
 

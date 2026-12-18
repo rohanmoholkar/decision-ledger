@@ -83,6 +83,12 @@ P0, P1 (Rovo: 6 actions, 2 skills), TWG impact view and Confluence capture via R
     - choose a site for the clean-install test
     - decide whether to go for Marketplace (needs a second registration, and publishing the Developer Space, which is irreversible)
     - decide whether to make the repo public (needed if a public privacy-policy URL is required)
+- 2026-12-18 **Install link live and verified.**
+  - Distribution set to _Sharing with anyone_ for Jira (support: GitHub issues; privacy: PRIVACY.md; stores personal data: Yes).
+  - The development install was removed from rohanmoholkar. Production v2 was installed there **via the installation link**, as a judge would.
+  - Fresh-install walkthrough passed: register loads; the KAN-1 `Decision:` comment became a draft; approve worked; the Teamwork Graph impact view listed KAN-1 to KAN-4; the new issue KAN-5 "Call Stripe SDK from checkout service" was flagged Possible conflict on `stripe sdk` and `call stripe`.
+  - The repo is public. Claude co-author trailers were stripped from history at the user's request.
+  - The install link is kept out of the repo; it goes only into Devpost.
 - 2026-12-18: Main site rohanmoholkar upgraded to v5 with user OK (adds read:jira-user). Both installs Up-to-date. The Rovo agent will not appear there (no Rovo UI on that site); the demo site is the Rovo/demo site.
 
 ## Next
