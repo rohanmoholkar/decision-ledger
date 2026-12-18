@@ -99,6 +99,8 @@ resolver.define('saveDecision', ({ payload, context }) =>
     const input = decisionEditSchema.parse(payload);
     const canBrowse = browseChecker();
     await requireBrowseAll(input.scope.jiraProjects, canBrowse);
+    // "*" makes a decision visible to everyone on the site, so even a draft needs Jira admin to use it.
+    if (input.scope.jiraProjects.includes('*')) await requireApprover(['*']);
     if (!input.id) return createDraft(store, realDeps, input, ctx.accountId);
 
     const cur = await store.getDecision(input.id);

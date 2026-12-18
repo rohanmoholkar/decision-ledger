@@ -1,7 +1,12 @@
 /** Thin Jira REST wrapper. Every response is validated with Zod before use. */
 import api, { route } from '@forge/api';
 import { adfToText } from '../domain/adf';
-import { jiraCommentSchema, jiraIssueSchema, jiraSearchSchema } from '../domain/schemas';
+import {
+  jiraCommentSchema,
+  jiraIssueSchema,
+  jiraIssueSecuritySchema,
+  jiraSearchSchema,
+} from '../domain/schemas';
 import type { WorkItem } from '../domain/types';
 import { z } from 'zod';
 
@@ -41,6 +46,18 @@ export async function getIssue(who: Actor, idOrKey: string): Promise<WorkItem | 
   return toWorkItem(jiraIssueSchema.parse(await res.json()));
 }
 
+/** True when the issue has an issue security level (only some people can see it). Unknown counts as restricted. */
+export async function issueIsRestricted(who: Actor, issueId: string): Promise<boolean> {
+  const res = await requester(who).requestJira(route`/rest/api/3/issue/${issueId}?fields=security`, {
+    headers: { Accept: 'application/json' },
+  });
+  if (!res.ok) return true;
+  const parsed = jiraIssueSecuritySchema.safeParse(await res.json());
+  return (
+    !parsed.success || (parsed.data.fields.security !== undefined && parsed.data.fields.security !== null)
+  );
+}
+
 const projectSchema = z.object({ id: z.string(), key: z.string(), name: z.string() }).loose();
 
 /** A project the caller can browse, or undefined (404/403/401 mean "not visible"). */
@@ -61,14 +78,18 @@ export async function getCommentText(
   who: Actor,
   issueId: string,
   commentId: string,
-): Promise<{ text: string; authorAccountId: string | undefined } | undefined> {
+): Promise<{ text: string; authorAccountId: string | undefined; restricted: boolean } | undefined> {
   const res = await requester(who).requestJira(route`/rest/api/3/issue/${issueId}/comment/${commentId}`, {
     headers: { Accept: 'application/json' },
   });
   if (res.status === 403 || res.status === 404 || res.status === 401) return undefined;
   if (!res.ok) throw new JiraHttpError(res.status);
   const c = jiraCommentSchema.parse(await res.json());
-  return { text: adfToText(c.body), authorAccountId: c.author?.accountId };
+  return {
+    text: adfToText(c.body),
+    authorAccountId: c.author?.accountId,
+    restricted: c.visibility !== undefined && c.visibility !== null,
+  };
 }
 
 /** One bounded page of a JQL search (enhanced search endpoint, token pagination). */

@@ -16,7 +16,7 @@ Bonus targets: Rovo agents, Teamwork Graph, Marketplace, MCP (optional).
 
 ## Current phase
 
-P0, P1 (Rovo: 6 actions, 2 skills), TWG impact view and Confluence capture via Rovo **working on the demo site** (2026-12-18, v5.7.0). Next: Phase 5 hardening (action tests, CI, security review, docs, seed script), then Phase 6 submission.
+P0, P1 (Rovo: 6 actions, 2 skills), TWG impact view and Confluence capture via Rovo **working on the demo site** (2026-12-18, v5.7.0). Phase 5 mostly done (v5.11.0). Remaining: verify the privacy trigger run, re-run the walkthrough on a clean install, screenshots. Next: Phase 6 submission.
 
 ## Done
 
@@ -59,6 +59,15 @@ P0, P1 (Rovo: 6 actions, 2 skills), TWG impact view and Confluence capture via R
 - 2026-12-18: **Confluence capture via Rovo** (user chose option "Rovo proposes drafts"; see DECISIONS D-11). New CREATE action `propose-decision` in new skill `decision-capture`; link parser keeps only the page id. v5.7.0. **Verified on the demo site**: created Confluence page "Mobile checkout: architecture decisions" (id 3473409, personal space; test data). In Jira's Rovo chat the agent extracted 2 decisions from pasted text and link, Rovo showed its own "Please review" card, and after Confirm 2 drafts appeared (MOB, 0 flags, "Transcribed by Rovo" note, working "Open the Confluence page" link). Found: Forge agents can't read the viewed page, and their actions don't run on Confluence pages when the app is Jira-only (no invocation logged). 108 tests.
 - 2026-12-18: Fixes: the hourly `enqueueMigrations` no longer throws on a transient queue 400 (seen once at 06:00 UTC); permission checks now log the HTTP status when Jira refuses (denial still fails closed). Seen once: Approve was disabled on MOB right after a deploy although the user is a project admin; it was fine on reload.
 - Note: the two MOB drafts from this test are still drafts on the demo site. Approve or revoke them as part of the demo.
+- 2026-12-18 **Phase 5 hardening:**
+  - Tests: 150 across 12 files. Coverage of domain and services: 97% lines, 90% branches.
+  - New tests cover the Rovo action security properties, the Teamwork Graph client, lifecycle refusal paths, privacy reporting, link parsing, the seed-data promises, and restricted-comment detection.
+  - **CI on GitHub Actions is green**: typecheck, lint, format, coverage-gated tests, `npm audit`.
+  - Patched the `prosemirror-view` XSS advisory with an npm override; audit now reports 0 vulnerabilities.
+  - Weekly privacy report (`privacy.reportPersonalData`) with erasure of closed accounts. **Its first scheduled run hasn't been seen in the logs yet; verify it.** Watch for a scope error: the docs mention `report:personal-data` for the REST call, and `forge lint` didn't require it.
+  - `scripts/seed-demo.mjs`: the user runs it with their own token.
+  - Docs: README, ARCHITECTURE (as built), TESTING, PRIVACY, docs/JUDGE-WALKTHROUGH.
+  - Security review (manual; FSRT and OpenGrep not run because they need a download approval) in security-audit-artifacts/SECURITY-REVIEW.md: 1 Low finding (restricted comments), fixed in v5.11.0, plus the `*` scope concern, also fixed.
 - 2026-12-18: Main site rohanmoholkar upgraded to v5 with user OK (adds read:jira-user). Both installs Up-to-date. The Rovo agent will not appear there (no Rovo UI on that site); the demo site is the Rovo/demo site.
 
 ## Next

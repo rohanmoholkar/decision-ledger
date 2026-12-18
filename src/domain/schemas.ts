@@ -101,6 +101,11 @@ export const jiraCommentSchema = z.object({
   id: z.string(),
   body: z.unknown(),
   author: z.object({ accountId: z.string() }).partial().optional(),
+  /** Present when the comment is restricted to a role or group. */
+  visibility: z.unknown().nullish(),
+});
+export const jiraIssueSecuritySchema = z.object({
+  fields: z.object({ security: z.unknown().nullish() }).loose(),
 });
 export const jiraSearchSchema = z.object({
   issues: z.array(jiraIssueSchema),

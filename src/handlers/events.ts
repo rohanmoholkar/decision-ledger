@@ -4,7 +4,7 @@
  */
 import { InvocationError, InvocationErrorCode } from '@forge/events';
 import { commentEventSchema, issueEventSchema } from '../domain/schemas';
-import { getCommentText, getIssue, JiraHttpError } from '../jira/client';
+import { getCommentText, issueIsRestricted, getIssue, JiraHttpError } from '../jira/client';
 import { captureFromJiraComment } from '../services/decisions';
 import { realDeps } from '../services/deps';
 import { evaluateAndRecord } from '../services/evaluation';
@@ -53,6 +53,11 @@ export async function onIssueCommented(event: unknown): Promise<InvocationError 
   try {
     const c = await getCommentText('app', issue.id, comment.id);
     if (!c || !/^\s*(?:[-*•]\s*)?decision\s*:/im.test(c.text)) return undefined;
+    // Never capture from text not everyone in the project can see: drafts are listed project-wide.
+    if (c.restricted || (await issueIsRestricted('app', issue.id))) {
+      console.info('skipped decision capture: restricted comment or issue security level');
+      return undefined;
+    }
     const item = await getIssue('app', issue.id);
     if (!item) return undefined;
     const ids = await captureFromJiraComment(store, realDeps, {
