@@ -362,3 +362,72 @@ describe('Rovo proposals', () => {
     expect(r.flagsChanged).toBe(1);
   });
 });
+
+describe('lifecycle guard rails', () => {
+  const MISSING = '00000000-0000-4000-8000-00000000dead';
+  const code = async (p: Promise<unknown>) => {
+    try {
+      await p;
+      return 'resolved';
+    } catch (e) {
+      return e instanceof UserError ? e.code : 'other';
+    }
+  };
+
+  it('edit refuses missing ids, unknown decisions, stale revisions and final states', async () => {
+    expect(await code(editDecision(store, deps, edit(), ALICE))).toBe('INVALID');
+    expect(await code(editDecision(store, deps, edit({ id: MISSING, expectedRevision: 0 }), ALICE))).toBe(
+      'NOT_FOUND',
+    );
+    const d = await approvedDecision();
+    expect(await code(editDecision(store, deps, edit({ id: d.id, expectedRevision: 0 }), ALICE))).toBe(
+      'CONFLICT',
+    );
+    await revokeDecision(store, deps, d.id, d.revision, 'No longer needed', ALICE);
+    expect(
+      await code(editDecision(store, deps, edit({ id: d.id, expectedRevision: d.revision + 1 }), ALICE)),
+    ).toBe('CONFLICT');
+  });
+
+  it('edit of a draft keeps it a draft at the same revision; a lost race conflicts', async () => {
+    const d = await createDraft(store, deps, edit(), ALICE);
+    const e = await editDecision(store, deps, edit({ id: d.id, expectedRevision: 0, title: 'Renamed' }), BOB);
+    expect(e).toMatchObject({ status: 'draft', revision: 0, title: 'Renamed' });
+    const original = store.updateDecision.bind(store);
+    store.updateDecision = () => Promise.resolve(false);
+    expect(await code(editDecision(store, deps, edit({ id: d.id, expectedRevision: 0 }), BOB))).toBe(
+      'CONFLICT',
+    );
+    expect(await code(approveDecision(store, deps, d.id, 0, BOB))).toBe('CONFLICT');
+    expect(await code(revokeDecision(store, deps, d.id, 0, 'x', BOB))).toBe('CONFLICT');
+    store.updateDecision = original;
+  });
+
+  it('approve and revoke refuse unknown decisions, wrong states and stale revisions', async () => {
+    expect(await code(approveDecision(store, deps, MISSING, 0, ALICE))).toBe('NOT_FOUND');
+    expect(await code(revokeDecision(store, deps, MISSING, 0, 'r', ALICE))).toBe('NOT_FOUND');
+    const draft = await createDraft(store, deps, edit(), ALICE);
+    expect(await code(approveDecision(store, deps, draft.id, 5, ALICE))).toBe('CONFLICT');
+    expect(await code(revokeDecision(store, deps, draft.id, 5, 'r', ALICE))).toBe('CONFLICT');
+    const revoked = await revokeDecision(store, deps, draft.id, 0, 'Dropped', ALICE);
+    expect(revoked.status).toBe('revoked');
+    expect(await code(revokeDecision(store, deps, draft.id, revoked.revision, 'again', ALICE))).toBe(
+      'CONFLICT',
+    );
+    expect(await code(approveDecision(store, deps, draft.id, revoked.revision, ALICE))).toBe('CONFLICT');
+  });
+
+  it('a superseding approval only supersedes a still-approved decision', async () => {
+    const old = await approvedDecision();
+    await revokeDecision(store, deps, old.id, old.revision, 'Gone', ALICE);
+    const next = await createDraft(store, deps, edit({ supersedesId: old.id }), ALICE);
+    await approveDecision(store, deps, next.id, 0, BOB);
+    expect((await store.getDecision(old.id))?.status).toBe('revoked');
+  });
+
+  it('a manual draft without a title gets one from the statement', async () => {
+    const d = await createDraft(store, deps, edit({ title: '' }), ALICE);
+    expect(d.title.length).toBeGreaterThan(0);
+    expect(d.statement.startsWith(d.title.replace(/…$/, ''))).toBe(true);
+  });
+});
