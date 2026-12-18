@@ -42,7 +42,7 @@ P0, P1 (Rovo: 6 actions, 2 skills), TWG impact view and Confluence capture via R
 - Lesson: tsconfig must not set `noEmit`, because Forge's ts-loader uses it.
 - Scope: `storage:app` removed (SQL docs don't require it; verified working without it). Only `read:jira-work` is requested.
 
-- 2026-12-18: Live E2E verified (Claude drove the user's Chrome at the user's request): comment on KAN-1 became a draft; approved; KAN-4 flagged on create; rule tuned to rev 2 and backfill escalated KAN-4 to POSSIBLE_CONFLICT; override with reason recorded (who/when) and a superseding "Revisit:" draft created.
+- 2026-12-18: Live E2E verified (driven in the browser): comment on KAN-1 became a draft; approved; KAN-4 flagged on create; rule tuned to rev 2 and backfill escalated KAN-4 to POSSIBLE_CONFLICT; override with reason recorded (who/when) and a superseding "Revisit:" draft created.
 - Bugs found live and fixed: Forge SQL `LIMIT ?` (bound as a string), so LIMIT is now inlined as a clamped int. Controlled UI Kit inputs dropped fast keystrokes, so inputs are now uncontrolled (defaultValue + key) with functional state updates. Dates shown in the viewer's local time. Duplicate page heading removed.
 - Known UX notes for the demo: "Add IE11 support" needs the phrase "ie11 support" (word order matters, by design).
 

@@ -13,14 +13,14 @@ The Codegeist 2026 bonus "Best Marketplace published app" counts an app that is 
 
 ## Steps
 
-| #   | Step                                                                                                                         | Who                  |
-| --- | ---------------------------------------------------------------------------------------------------------------------------- | -------------------- |
-| 1   | Make a copy of the repo for App B and run `forge register` in it (new app id, same code)                                     | Claude, with your OK |
-| 2   | Deploy App B to production                                                                                                   | Claude               |
-| 3   | Developer console → App B → **Distribution** → **Sharing** (required before listing)                                         | You                  |
-| 4   | Publish your Developer Space to the Atlassian Marketplace (creates or links a Marketplace partner profile; **irreversible**) | You                  |
-| 5   | Create the listing in the Marketplace partner portal with the copy below, then submit for approval                           | You                  |
-| 6   | Copy the **review ticket** link into Devpost                                                                                 | You                  |
+| #   | Step                                                                                                                         | Who       |
+| --- | ---------------------------------------------------------------------------------------------------------------------------- | --------- |
+| 1   | Make a copy of the repo for App B and run `forge register` in it (new app id, same code)                                     | Developer |
+| 2   | Deploy App B to production                                                                                                   | Developer |
+| 3   | Developer console → App B → **Distribution** → **Sharing** (required before listing)                                         | You       |
+| 4   | Publish your Developer Space to the Atlassian Marketplace (creates or links a Marketplace partner profile; **irreversible**) | You       |
+| 5   | Create the listing in the Marketplace partner portal with the copy below, then submit for approval                           | You       |
+| 6   | Copy the **review ticket** link into Devpost                                                                                 | You       |
 
 ## Listing copy
 
