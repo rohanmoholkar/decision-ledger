@@ -10,3 +10,5 @@ coverage/
 
 .idea/
 .vitest/
+security-audit-artifacts/*
+!security-audit-artifacts/SECURITY-REVIEW.md

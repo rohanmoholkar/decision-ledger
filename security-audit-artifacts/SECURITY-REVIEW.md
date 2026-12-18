@@ -2,7 +2,7 @@
 
 - **Date:** 2026-12-18
 - **Code reviewed:** commit `a1bc36b` (app version 5.10.0)
-- **Method:** manual white-box review following the `forge-security-review` rule set: the global baseline, plus the authn/authz, Rovo agents, injection, entry points and tenant isolation categories. The deterministic scanners (FSRT, OpenGrep) were **not run**; see "Coverage and evidence gaps".
+- **Method:** manual white-box review following the `forge-security-review` rule set: the global baseline, plus the authn/authz, Rovo agents, injection, entry points and tenant isolation categories. The deterministic layer ran on 2026-12-18 with the user's approval: OpenGrep 1.16.2 with the 46 Forge rules, and FSRT v0.1.1. Both binaries were checksum-verified. See "Deterministic findings" and "Coverage and evidence gaps".
 
 ## Summary
 
@@ -84,6 +84,17 @@
   - All of this is covered in `test/rovoActions.test.ts`.
 - Privacy erasure acts only on account ids the app itself reported (`runPrivacyCycle`), and `eraseAccount` re-validates the id format before running `LIKE`.
 
+## Deterministic findings (triage)
+
+Every hit was checked against the code and the manifest. No hit was confirmed.
+
+| Tool / rule                                                  | Location                                                             | Verdict                                                                                                                                                                                                                                                             |
+| ------------------------------------------------------------ | -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| OpenGrep `forge-webtrigger-missing-auth` (ERROR)             | `src/handlers/queues.ts` `runBackfillConsumer`                       | **Dropped, not a web trigger.** The manifest wires `run-backfill` → `index.runBackfillConsumer` to a queue `consumer` (`decision-backfill`). The app declares no `webtrigger` modules. The rule's own guidance requires manifest correlation for this check.        |
+| OpenGrep `forge-module-state-holds-request-data` (WARNING)   | `src/handlers/queues.ts` `backfillQueue.push(...)`                   | **False positive.** `backfillQueue` is a module-level `Queue({ key })` and is only called; no request or tenant data is written to module scope. The push body goes to the platform queue for this installation.                                                    |
+| OpenGrep `forge-sensitive-data-console-logging` (2× WARNING) | `docs/forge-template/src-original/resolvers/*.js` `console.log(req)` | **Not deployed** (the original `forge create` scaffold, kept for reference). The folder was removed from the repo in response.                                                                                                                                      |
+| FSRT v0.1.1                                                  | all entry points                                                     | **0 findings, but not evidence.** For every function key, FSRT logged `analyzing resolver def: DefId(809)` and reported `"scanned": [""]`. It does not appear to resolve handlers re-exported from `src/index.ts` (`export { handler as panelResolver } from ...`). |
+
 ## Coverage and evidence gaps
 
 | Tool / category                      | Status                                                                                                                                                                                                   |
@@ -96,4 +107,4 @@
 | Not loaded                           | egress-remotes (no egress declared), secrets-storage (no secrets), manifest-config (no CSP or content permissions), tenant-isolation and auditing (reviewed manually against the global baseline), misc. |
 | Runtime verification needed          | F-1 PoC on a site with two users; concern 4 (adversarial prompts).                                                                                                                                       |
 
-The absence of scanner findings is **not** a clean result. Run the deterministic layer before release.
+OpenGrep's result is a real pass over all source files. FSRT's zero is **not** a clean result. To get FSRT coverage, a later change could point the manifest handlers at modules that export the functions directly.
