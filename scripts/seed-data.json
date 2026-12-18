@@ -1,0 +1,37 @@
+{
+  "label": "decision-ledger-demo",
+  "decisionComments": [
+    [
+      "Decision: All card payments go through PayGate. No product team calls Stripe directly.",
+      "Why: Keeps PCI scope to one certified service and gives one place for refunds and fraud rules.",
+      "Avoid: stripe sdk, call stripe, direct card capture"
+    ],
+    [
+      "Decision: We do not support Internet Explorer 11 in the customer portal.",
+      "Why: Under 0.3% of sessions, and supporting it blocks our move to modern CSS.",
+      "Avoid: support ie11, ie11 support, polyfill for ie11"
+    ]
+  ],
+  "workItems": [
+    {
+      "summary": "Call Stripe SDK from checkout service",
+      "expected": "POSSIBLE_CONFLICT",
+      "note": "Possible conflict (PayGate decision)"
+    },
+    {
+      "summary": "Add IE11 support to the checkout page",
+      "expected": "POSSIBLE_CONFLICT",
+      "note": "Possible conflict (IE11 decision)"
+    },
+    {
+      "summary": "Make sure the mobile app does not call Stripe directly",
+      "expected": "REVIEW_REQUIRED",
+      "note": "Review suggested (negated mention)"
+    },
+    {
+      "summary": "Update PayGate refund webhook retries",
+      "expected": "NO_CONFLICT",
+      "note": "No conflict"
+    }
+  ]
+}
