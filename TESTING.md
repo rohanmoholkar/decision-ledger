@@ -15,7 +15,7 @@ CI runs the same steps, apart from `forge lint`, on every push to `main` (`.gith
 
 ## What the automated tests cover
 
-As of 2026-12-18: **146 tests in 11 files, all passing.** Coverage of `src/domain` and `src/services` is about 97% of lines and 90% of branches. CI fails below 90% lines, 90% functions or 85% branches.
+As of 2026-12-18: **152 tests in 13 files, all passing.** Coverage of `src/domain` and `src/services` is about 97% of lines and 90% of branches. CI fails below 90% lines, 90% functions or 85% branches.
 
 | File                  | Tests | What it proves                                                                                                                                                                                               |
 | --------------------- | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -23,12 +23,13 @@ As of 2026-12-18: **146 tests in 11 files, all passing.** Coverage of `src/domai
 | `evaluate.test.ts`    | 24    | Scope rules (empty scope never matches, `*`, labels and components), content hash stability, flag state machine                                                                                              |
 | `capture.test.ts`     | 12    | `Decision:` / `Why:` / `Avoid:` parsing, limits, ADF to text                                                                                                                                                 |
 | `services.test.ts`    | 29    | Drafts are inert; duplicate events are no-ops; concurrent flag writes; approve, revise, revoke, supersede; resolutions; every refusal path                                                                   |
-| `rovoActions.test.ts` | 18    | Rovo actions: hidden projects and issues never leak, ids never returned, malformed LLM input refused, drafts attributed to the caller from context, `*` refused, foreign links dropped, idempotent proposals |
+| `rovoActions.test.ts` | 20    | Rovo actions: hidden projects and issues never leak, ids never returned, malformed LLM input refused, drafts attributed to the caller from context, `*` refused, foreign links dropped, idempotent proposals |
 | `graph.test.ts`       | 6     | Teamwork Graph: ARIs, named queries, page-size cap, parsing, graceful failure on HTTP, GraphQL errors and garbage                                                                                            |
 | `impact.test.ts`      | 4     | Impact view drops issues the viewer cannot open and never counts them                                                                                                                                        |
 | `links.test.ts`       | 16    | Only a numeric page id survives from a user-supplied link; other hosts, `http:` and `javascript:` are refused                                                                                                |
 | `privacy.test.ts`     | 4     | Every stored account id is reported once; closed accounts are erased everywhere; unknown ids in a response are ignored                                                                                       |
 | `seedData.test.ts`    | 5     | The demo seed script's promised outcomes match the real matcher                                                                                                                                              |
+| `client.test.ts`      | 4     | Restricted comments and issues with a security level are detected, so capture can fail closed                                                                                                                |
 | `format.test.ts`      | 6     | UI helpers, local dates, JQL escaping                                                                                                                                                                        |
 
 Storage is exercised through `test/memoryStore.ts`. It has the same uniqueness and conditional-write semantics as the SQL schema, so idempotency and race handling are tested without a database.

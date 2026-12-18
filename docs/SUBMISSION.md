@@ -24,7 +24,6 @@ Apps for Software Teams
 
 - **Best Agents (Rovo / assignable agents).** The app includes a `rovo:agent`, six `action`s, and two reusable `rovo:skill`s.
 - **Best apps with Teamwork Graph integration.** The app reads from the Teamwork Graph API.
-- **Best Marketplace published app.** Only if submitted for listing: **[link to Marketplace review ticket]**.
 
 ## About the project
 
@@ -222,4 +221,3 @@ Honest limits (Preview):
 - Installation link: **[installation link]**
 - Demo video (YouTube, public, under 5 minutes): **[video link]**
 - Repository: **[GitHub link, if made public]**
-- Marketplace review ticket or listing: **[link, if submitted]**
