@@ -155,10 +155,28 @@ function GraphSection({ graph }: { graph: GraphContext | null }) {
       ) : (
         <Text>Teams: unavailable ({graph.teams.reason})</Text>
       )}
+      {graph.parent !== null && (
+        <Text>
+          Part of <Link href={`/browse/${graph.parent.key}`}>{graph.parent.key}</Link> {graph.parent.summary}
+        </Text>
+      )}
+      {graph.parent !== null && graph.siblings.ok && graph.siblings.data.length > 0 && (
+        <Stack space="space.050">
+          <Text>Other work under {graph.parent.key} you can see:</Text>
+          {graph.siblings.data.slice(0, 5).map((w) => (
+            <Inline key={w.key} space="space.050" alignBlock="center">
+              <Text>
+                • {w.url !== null ? <Link href={w.url}>{w.key}</Link> : w.key} {w.summary}
+              </Text>
+              {w.flagged && <Lozenge appearance="removed">Also conflicts</Lozenge>}
+            </Inline>
+          ))}
+        </Stack>
+      )}
       {graph.related.ok ? (
         graph.related.data.length > 0 ? (
           <Stack space="space.050">
-            <Text>Related work you can see:</Text>
+            <Text>Work under this item you can see:</Text>
             {graph.related.data.map((w) => (
               <Text key={w.key}>
                 • {w.url !== null ? <Link href={w.url}>{w.key}</Link> : w.key} {w.summary}
@@ -166,7 +184,7 @@ function GraphSection({ graph }: { graph: GraphContext | null }) {
             ))}
           </Stack>
         ) : (
-          <Text>No parent, child or linked work items found in the graph.</Text>
+          graph.parent === null && <Text>No parent, child or linked work items found in the graph.</Text>
         )
       ) : (
         <Text>Related work: unavailable ({graph.related.reason})</Text>
@@ -205,7 +223,9 @@ function App() {
     void call<GraphContext>('getGraphContext').then((r) => {
       if (!active) return;
       const failed = { ok: false as const, reason: r.ok ? '' : r.error.message };
-      setGraph(r.ok ? r.data : { echo: failed, related: failed, teams: failed });
+      setGraph(
+        r.ok ? r.data : { echo: failed, related: failed, teams: failed, parent: null, siblings: failed },
+      );
     });
     return () => {
       active = false;

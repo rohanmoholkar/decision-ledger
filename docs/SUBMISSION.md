@@ -46,7 +46,7 @@ Decision Ledger is a Forge app for Jira that keeps a register of approved team d
    - Use the form in **Apps → Decision Ledger**.
    - Paste a decision from a Confluence page into the Decision Ledger Rovo agent and confirm.
 2. **Approve.** A person with the custom **"Approve decisions"** project permission (or project admin) reviews the draft. They tune its phrases with a live rule tester and approve it. Approval re-checks existing work in scope.
-3. **Detect.** When an issue is created or edited, a **deterministic matcher** checks it against approved decisions in scope. The issue panel shows **Possible conflict** or **Review suggested**, with:
+3. **Detect.** When an issue is created or edited, a **deterministic matcher** checks it against approved decisions in scope. Every work item shows its status in the sidebar (**1 possible conflict** or **No conflicts**) with no setup. Expanded, or in the issue panel, it shows **Possible conflict** or **Review suggested**, with:
    - the exact phrase that matched
    - why the decision was made
    - who decided it, who approved it, and when
@@ -88,14 +88,14 @@ Decision Ledger is a Forge app for Jira that keeps a register of approved team d
   - Two reusable skills: `decision-check` (read-only, safe for any agent to reuse) and `decision-capture`.
   - Every input the agent passes in is validated and never used for authorization.
   - The create action only makes an inert draft, and Rovo shows its own confirmation card before it runs.
-- **Teamwork Graph.** Curated queries `atlassianTeamsBySpace` and `jiraSpaceWorkItems` run as the viewer, so results are permission-filtered by the graph itself.
+- **Teamwork Graph.** Curated queries `atlassianTeamsBySpace`, `jiraSpaceWorkItems` and `jiraWorkItemHierarchy` run as the viewer, so results are permission-filtered by the graph itself.
 - **Privacy.**
   - The app stores ids and short excerpts only.
   - A weekly job reports stored account ids to Atlassian's personal data reporting API and erases closed accounts everywhere.
   - No egress: every deploy is eligible for _Runs on Atlassian_.
 - **Engineering.**
   - Strict TypeScript, Zod on every input.
-  - 152 Vitest tests, with 97% line coverage of the domain and service code.
+  - 156 Vitest tests, with 97% line coverage of the domain and service code.
   - ESLint and Prettier.
   - GitHub Actions CI: typecheck, lint, format, coverage-gated tests, `npm audit`.
   - A white-box security review, plus OpenGrep with 46 Forge rules. One low-severity finding (restricted comments), fixed.
@@ -148,7 +148,7 @@ atlassian-forge, forge-ui-kit, forge-sql, rovo, teamwork-graph, jira, typescript
       Avoid: stripe sdk, call stripe
       ```
    2. Open **Apps → Decision Ledger → Drafts**, open the draft, and click **Approve and enforce**. Approving needs project admin, or the "Approve decisions" permission.
-   3. Create an issue called **Call Stripe SDK from checkout service** in the same project, and open it. If the Decision Ledger panel isn't shown, use the issue's **Apps** button.
+   3. Create an issue called **Call Stripe SDK from checkout service** in the same project, and open it. In the right sidebar, under **Apps**, Decision Ledger shows **1 possible conflict**; expand it (or add the full panel with the issue's **Apps** button).
    4. **Rovo** (sites with Rovo): **Ask Rovo → agent menu → Decision Ledger**. The default Rovo agent cannot use the app's actions. Then ask _"What conflicts with our decisions are open right now?"_
 4. **Requirements:**
    - Steps 1–3 work on any Jira Cloud site, including Free.
@@ -168,7 +168,7 @@ Decision Ledger is a Forge app (`manifest.yml`, runtime `nodejs26.x`) that integ
   - `trigger` (issue created, updated and commented)
   - Jira REST, called as the user for every read the user sees
 - **Rovo:** `rovo:agent` with six `action` modules and two reusable `rovo:skill` modules.
-- **Teamwork Graph:** curated query reads (`atlassianTeamsBySpace`, `jiraSpaceWorkItems`), called with `api.asUser().requestTeamworkGraph`.
+- **Teamwork Graph:** curated query reads (`atlassianTeamsBySpace`, `jiraSpaceWorkItems`, `jiraWorkItemHierarchy`), called with `api.asUser().requestTeamworkGraph`.
 - **Platform:**
   - Forge SQL (`sql` module) with migrations
   - Forge queues (`consumer`)
@@ -207,13 +207,13 @@ Decision Ledger **consumes** the Teamwork Graph API with curated queries, as the
 - **Decision impact view** (decision page). For each Jira space in the decision's scope:
   - **teams** linked to the space (`atlassianTeamsBySpace`)
   - the **most recently updated work** in the space (`jiraSpaceWorkItems`), each item marked with this decision's flag status
-- **Issue panel:** the teams linked to the issue's project.
+- **Issue panel and sidebar:** the teams linked to the issue's project, the epic it belongs to, and the other work under that epic (`jiraWorkItemHierarchy`), each item marked **Also conflicts** when it is flagged too. The epic itself comes from Jira as the viewer; its children come from the graph.
 - **Failure handling:** graph failures degrade to a short notice; they never break the app.
 - **Scopes:** least privilege, read-only: `read:graph:issue:jira`, `read:graph:project:jira`, `read:graph:team:atlassian`.
 
 Honest limits (Preview):
 
-- `jiraWorkItemHierarchy` with `kinds` returns "In evaluation not implemented yet".
+- `jiraWorkItemHierarchy` works without the `kinds` filter (it returns both the parent and the children, so the app separates them); with `kinds` it returns "In evaluation not implemented yet". New hierarchy links can take a minute to appear.
 - Recent work covers only recently active items. The UI says "most recently updated", not "all".
 
 ## Links

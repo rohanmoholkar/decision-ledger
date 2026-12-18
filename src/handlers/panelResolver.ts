@@ -2,7 +2,7 @@
 import Resolver from '@forge/resolver';
 import { resolveSchema } from '../domain/schemas';
 import type { Decision, FlagStatus, Hit } from '../domain/types';
-import { getIssue } from '../jira/client';
+import { getIssue, getParent } from '../jira/client';
 import { canEditIssue } from '../jira/permissions';
 import { resolveFlag } from '../services/resolve';
 import { realDeps, UserError } from '../services/deps';
@@ -157,8 +157,25 @@ resolver.define('resolveFlag', ({ payload, context }) =>
 
 export interface GraphContext {
   echo: Probe<string>;
+  /** Work under this item in the hierarchy (an epic rolls up its stories); the parent is reported separately. */
   related: Probe<RelatedWorkItem[]>;
   teams: Probe<GraphTeam[]>;
+  /** The epic or parent task this work item belongs to, if the user can see it. */
+  parent: { key: string; summary: string } | null;
+  /** Other work under the same parent, from Teamwork Graph (this item excluded), marked if it also conflicts. */
+  siblings: Probe<SiblingWorkItem[]>;
+}
+
+export type SiblingWorkItem = RelatedWorkItem & { flagged: boolean };
+
+/** Keys of work items with an unresolved flag from a decision that is still approved. */
+async function unresolvedKeys(): Promise<Set<string>> {
+  const approved = new Set((await store.listApproved()).map((d) => d.id));
+  const keys = new Set<string>();
+  for (const f of await store.listUnresolvedFlags(200)) {
+    if (f.itemType === 'jira_issue' && approved.has(f.decisionId)) keys.add(f.itemKey.toUpperCase());
+  }
+  return keys;
 }
 
 /** Teamwork Graph read (as the viewing user). Never blocks the panel; failures are reported, not thrown. */
@@ -166,30 +183,56 @@ resolver.define('getGraphContext', ({ context }) =>
   safely(async (): Promise<GraphContext> => {
     const ctx = parseContext(context);
     const issue = requireIssue(ctx);
-    if (!(await getIssue('user', issue.id)))
-      throw new UserError('FORBIDDEN', 'You do not have access to this issue');
+    const visible = await getIssue('user', issue.id);
+    if (!visible) throw new UserError('FORBIDDEN', 'You do not have access to this issue');
     const cloudId = ctx.cloudId;
     const projectId = ctx.extension?.project?.id;
     if (cloudId === undefined) {
       const missing = { ok: false as const, reason: 'Site id not available in this context' };
-      return { echo: missing, related: missing, teams: missing };
+      return { echo: missing, related: missing, teams: missing, parent: null, siblings: missing };
     }
-    const [e, related, teams] = await Promise.all([
+    // The parent comes from Jira as this user (fail closed: none if not visible); its children from the graph.
+    const parent = await getParent('user', issue.id).catch(() => undefined);
+    const [e, related, teams, underParent] = await Promise.all([
       echo(),
       relatedWorkItems(cloudId, issue.id),
       projectId !== undefined
         ? teamsForProject(cloudId, projectId)
         : Promise.resolve({ ok: false as const, reason: 'Project id not available' }),
+      parent !== undefined
+        ? relatedWorkItems(cloudId, parent.id)
+        : Promise.resolve({ ok: true as const, data: [] as RelatedWorkItem[] }),
     ]);
+    // The hierarchy query returns both directions; the parent is shown on its own line, so leave it out here.
+    const children: Probe<RelatedWorkItem[]> = related.ok
+      ? { ok: true, data: related.data.filter((w) => w.key !== visible.key && w.key !== parent?.key) }
+      : related;
+    let siblings: Probe<SiblingWorkItem[]>;
+    if (underParent.ok) {
+      const others = underParent.data.filter((w) => w.key !== visible.key);
+      // Graph results are already filtered to what this user can see; we only add our own flag state.
+      const flagged = others.length > 0 ? await unresolvedKeys().catch(() => new Set<string>()) : new Set();
+      siblings = { ok: true, data: others.map((w) => ({ ...w, flagged: flagged.has(w.key.toUpperCase()) })) };
+    } else {
+      siblings = underParent;
+    }
     console.info(
       'twg probe',
       JSON.stringify({
         echo: e.ok ? 'ok' : e.reason,
-        related: related.ok ? related.data.length : related.reason,
+        related: children.ok ? children.data.length : children.reason,
         teams: teams.ok ? teams.data.length : teams.reason,
+        parent: parent !== undefined,
+        siblings: siblings.ok ? siblings.data.length : siblings.reason,
       }),
     );
-    return { echo: e, related, teams };
+    return {
+      echo: e,
+      related: children,
+      teams,
+      parent: parent ? { key: parent.key, summary: parent.summary } : null,
+      siblings,
+    };
   }),
 );
 

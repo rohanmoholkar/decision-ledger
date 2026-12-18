@@ -59,3 +59,21 @@ describe('issueIsRestricted', () => {
     expect(await issueIsRestricted('app', '10')).toBe(true);
   });
 });
+
+describe('getParent', () => {
+  it('returns the parent the actor can see, or nothing', async () => {
+    const { getParent } = await import('../src/jira/client');
+    reply = {
+      ok: true,
+      status: 200,
+      body: { fields: { parent: { id: '10008', key: 'PLAT-8', fields: { summary: 'Analytics' } } } },
+    };
+    expect(await getParent('user', '10512')).toEqual({ id: '10008', key: 'PLAT-8', summary: 'Analytics' });
+
+    reply = { ok: true, status: 200, body: { fields: {} } };
+    expect(await getParent('user', '10512')).toBeUndefined();
+
+    reply = { ok: false, status: 404, body: {} };
+    expect(await getParent('user', '10512')).toBeUndefined();
+  });
+});

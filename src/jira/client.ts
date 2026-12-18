@@ -46,6 +46,37 @@ export async function getIssue(who: Actor, idOrKey: string): Promise<WorkItem | 
   return toWorkItem(jiraIssueSchema.parse(await res.json()));
 }
 
+const parentSchema = z.object({
+  fields: z
+    .object({
+      parent: z
+        .object({
+          id: z.coerce.string(),
+          key: z.string(),
+          fields: z.object({ summary: z.string().nullish() }).loose().nullish(),
+        })
+        .loose()
+        .nullish(),
+    })
+    .loose(),
+});
+
+/** The parent work item (epic or parent task) of an issue, as this actor sees it; undefined if none or not visible. */
+export async function getParent(
+  who: Actor,
+  issueId: string,
+): Promise<{ id: string; key: string; summary: string } | undefined> {
+  const res = await requester(who).requestJira(route`/rest/api/3/issue/${issueId}?fields=parent`, {
+    headers: { Accept: 'application/json' },
+  });
+  if (res.status === 403 || res.status === 404 || res.status === 401) return undefined;
+  if (!res.ok) throw new JiraHttpError(res.status);
+  const parsed = parentSchema.safeParse(await res.json());
+  const p = parsed.success ? parsed.data.fields.parent : undefined;
+  if (!p) return undefined;
+  return { id: p.id, key: p.key, summary: p.fields?.summary ?? '' };
+}
+
 /** True when the issue has an issue security level (only some people can see it). Unknown counts as restricted. */
 export async function issueIsRestricted(who: Actor, issueId: string): Promise<boolean> {
   const res = await requester(who).requestJira(route`/rest/api/3/issue/${issueId}?fields=security`, {

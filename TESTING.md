@@ -15,7 +15,7 @@ CI runs the same steps, apart from `forge lint`, on every push to `main` (`.gith
 
 ## What the automated tests cover
 
-As of 2026-12-18: **152 tests in 13 files, all passing.** Coverage of `src/domain` and `src/services` is about 97% of lines and 90% of branches. CI fails below 90% lines, 90% functions or 85% branches.
+As of 2026-12-19: **156 tests in 13 files, all passing.** Coverage of `src/domain` and `src/services` is about 97% of lines and 90% of branches. CI fails below 90% lines, 90% functions or 85% branches.
 
 | File                  | Tests | What it proves                                                                                                                                                                                               |
 | --------------------- | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |

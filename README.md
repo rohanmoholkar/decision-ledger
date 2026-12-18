@@ -12,7 +12,7 @@
 ![Teamwork Graph](https://img.shields.io/badge/Teamwork%20Graph-read-00875A)
 ![Runs on Atlassian](https://img.shields.io/badge/Runs%20on%20Atlassian-eligible-36B37E)
 ![TypeScript strict](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white)
-![Tests](https://img.shields.io/badge/tests-152%20passing-brightgreen)
+![Tests](https://img.shields.io/badge/tests-156%20passing-brightgreen)
 
 A Jira app for **Codegeist 2026 · Apps for Software Teams**
 
@@ -51,7 +51,7 @@ flowchart LR
    - use the form in **Apps → Decision Ledger**
    - paste a decision into the Rovo agent and confirm
 2. **Approve.** Someone with the **Approve decisions** project permission (or project admin) reviews the draft, tunes its phrases with the built-in rule tester, and approves it. Approval re-checks existing work in scope.
-3. **Detect.** When an issue is created or edited, the matcher checks it against approved decisions in scope. The issue panel shows **Possible conflict** or **Review suggested**, with the exact phrase that matched. Nothing is ever blocked.
+3. **Detect.** When an issue is created or edited, the matcher checks it against approved decisions in scope. Every work item shows its status in the sidebar (**1 possible conflict** or **No conflicts**) with no setup; expand it, or open the issue panel, for **Possible conflict** or **Review suggested** with the exact phrase that matched. Nothing is ever blocked.
 4. **Resolve.** Anyone who can edit the issue can acknowledge the conflict, override it with a reason (optionally proposing a superseding decision), or mark it "not a conflict". Each action is recorded with who, when and why.
 5. **Explain.** Ask the _Decision Ledger_ agent in Rovo. Each decision also has an **impact view**: the work it has flagged, plus the teams and recent work in its projects, from **Teamwork Graph**.
 
@@ -76,7 +76,7 @@ The full step-by-step walkthrough is in [`docs/evidence/walkthrough/`](docs/evid
 | 🙈 **Restricted text stays restricted** | Decisions in role-restricted comments, or on issues with a security level, are never captured.                                                                                                  |
 | 🗂️ **Minimal data**                     | The app stores ids, decision text and short excerpts, never issue or page bodies. Account ids are reported weekly to Atlassian and erased when an account closes ([PRIVACY.md](PRIVACY.md)).    |
 | 🏠 **No egress**                        | Everything runs on Atlassian. Every deploy reports _eligible for Runs on Atlassian_.                                                                                                            |
-| ✅ **Tested**                           | 152 tests, about 97% line coverage of the domain and service code, CI on every push, and a security review with OpenGrep's Forge rules ([report](security-audit-artifacts/SECURITY-REVIEW.md)). |
+| ✅ **Tested**                           | 156 tests, about 97% line coverage of the domain and service code, CI on every push, and a security review with OpenGrep's Forge rules ([report](security-audit-artifacts/SECURITY-REVIEW.md)). |
 
 ## Limitations (stated up front)
 
@@ -86,12 +86,12 @@ The full step-by-step walkthrough is in [`docs/evidence/walkthrough/`](docs/evid
 
 ## Codegeist 2026 bonus checklist
 
-| Bonus                      | Status                                       | Evidence                                                             |
-| -------------------------- | -------------------------------------------- | -------------------------------------------------------------------- |
-| Best Agents (Rovo)         | ✅ Built and verified on a Rovo-enabled site | `rovo:agent`, 6 actions (5 read, 1 create), 2 reusable `rovo:skill`s |
-| Teamwork Graph integration | ✅ Reads, using curated queries as the user  | `atlassianTeamsBySpace`, `jiraSpaceWorkItems` in the impact view     |
-| Marketplace                | ➖ Not entered                               | [Listing pack](docs/MARKETPLACE.md) prepared                         |
-| Atlassian MCP              | ❌ Not built                                 | —                                                                    |
+| Bonus                      | Status                                       | Evidence                                                                                                                                             |
+| -------------------------- | -------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Best Agents (Rovo)         | ✅ Built and verified on a Rovo-enabled site | `rovo:agent`, 6 actions (5 read, 1 create), 2 reusable `rovo:skill`s                                                                                 |
+| Teamwork Graph integration | ✅ Reads, using curated queries as the user  | `atlassianTeamsBySpace`, `jiraSpaceWorkItems`, `jiraWorkItemHierarchy` (impact view; the epic and other work under it, flagged if it also conflicts) |
+| Marketplace                | ➖ Not entered                               | [Listing pack](docs/MARKETPLACE.md) prepared                                                                                                         |
+| Atlassian MCP              | ❌ Not built                                 | —                                                                                                                                                    |
 
 ## Install
 
@@ -125,7 +125,7 @@ src/
   frontend/                UI Kit: register page and issue panel
 assets/agent/prompt.md     Rovo agent prompt
 skills/                    reusable Rovo skills (decision-check, decision-capture)
-test/                      152 Vitest tests, plus an in-memory store with SQL semantics
+test/                      156 Vitest tests, plus an in-memory store with SQL semantics
 scripts/seed-demo.mjs      demo data for your own site
 ```
 

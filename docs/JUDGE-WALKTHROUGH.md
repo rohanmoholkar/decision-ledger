@@ -46,7 +46,7 @@ Approval re-checks existing issues in scope in the background (about 10 seconds)
 
 ## 4. See and resolve a conflict (2 minutes)
 
-1. Open **Call Stripe SDK from checkout service**. If the Decision Ledger panel isn't shown, click the **Apps** button near the issue title and choose **Decision Ledger**.
+1. Open **Call Stripe SDK from checkout service**. In the right sidebar, under **Apps**, **Decision Ledger** shows **1 possible conflict**. Expand it, or add the full panel with the **Apps** button near the issue title.
 2. The panel shows **Possible conflict** with _All payments go through PayGate_. It shows:
    - why the decision was made
    - the exact phrases that matched

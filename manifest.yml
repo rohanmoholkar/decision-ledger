@@ -17,6 +17,16 @@ modules:
       render: native
       title: Decision Ledger
       icon: resource:icons;decision-ledger.svg
+  jira:issueContext:
+    - key: decision-context
+      resource: ui-panel
+      resolver:
+        function: panel-resolver
+      render: native
+      title: Decision Ledger
+      label: Decision Ledger
+      dynamicProperties:
+        function: context-status
   jira:projectPermission:
     - key: approve-decisions
       name: Approve decisions
@@ -213,6 +223,8 @@ modules:
       handler: index.registerResolver
     - key: panel-resolver
       handler: index.panelResolver
+    - key: context-status
+      handler: index.contextStatus
     - key: on-issue-changed
       handler: index.onIssueChanged
     - key: on-issue-commented
