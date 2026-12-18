@@ -6,13 +6,9 @@ Each entry: the decision, why, and what would change it. Newest at the bottom.
 
 `decision-ledger` is the repo, package and app name. "Decision Ledger" is the display name. (2026-12-18)
 
-## D-02 No Rovo, no MCP
+## D-02 No Rovo, no MCP (SUPERSEDED 2026-12-18)
 
-**Decision:** P1 (Rovo agent) and P4 (MCP) are out of scope.
-**Why:** the target site is on Jira/Confluence Free with no Rovo. Rovo is documented for Standard, Premium and Enterprise plans.
-Both `rovo:agent` and `rovo:mcp` require Rovo to be activated. The user chose not to use a Forge demo site (2026-12-18).
-**Consequence:** no AI anywhere in the app. The README and Devpost won't claim the Rovo or MCP bonuses.
-**Would change if:** Rovo becomes available on a site we can test on before 22 Dec.
+The original decision was to drop P1 (Rovo) and P4 (MCP), because the Free target site had no Rovo. The user then chose to provision a Forge demo site with Rovo and Confluence (https://one-atlas-g0c6l.atlassian.net, expires 2027-03-17). P1 was built and verified there. MCP (`rovo:mcp`) is still not built. The app uses no Forge LLM APIs; all AI goes through Rovo.
 
 ## D-03 UI Kit, not Custom UI
 

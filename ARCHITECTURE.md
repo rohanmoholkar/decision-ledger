@@ -1,176 +1,163 @@
 # Decision Ledger: Architecture
 
-Status: **Phase 1 design** (2026-12-18). Nothing here is built yet. Every platform fact below was
-checked against the current Forge docs (Markdown sources from `developer.atlassian.com/platform/forge/llms.txt`)
-on 2026-12-18. Items marked **VERIFY** must be confirmed with `forge lint` or a live spike in Phase 2.
+Status: **as built**, version 5.10 (2026-12-18). Platform facts were checked against developer.atlassian.com on 2026-12-18 and verified on a live site where marked ✅. Design history is in [DECISIONS.md](DECISIONS.md).
 
 ## 1. What the app does
 
-Decision Ledger captures team decisions from Jira comments, a manual form, and (P0.5) Confluence pages.
-A person with the right permission approves each decision. The app then flags Jira work that appears
-to contradict an approved decision.
+Decision Ledger keeps a register of the decisions a software team has made. It flags new Jira work that appears to contradict an approved decision.
 
-**Trust model:** a deterministic TypeScript matcher decides what is flagged. A human approves every
-decision before it is enforced. There is no AI in the decision path (Rovo is out of scope, see DECISIONS.md D-02).
+- **Capture.** There are three ways to capture a decision:
+  - a `Decision:` line in any Jira comment
+  - a manual form
+  - Rovo: paste the decision text, for example from a Confluence page, and confirm
+    Every capture becomes an **inert draft**.
+- **Approve.** A person with the "Approve decisions" project permission (or project admin) on every project in the decision's scope approves it. Only approved decisions are enforced.
+- **Detect.** When an issue is created or edited, or a decision is approved or revised, a **deterministic matcher** checks in-scope work. It yields one of three results: `Possible conflict`, `Review suggested`, or no conflict.
+- **Resolve.** On the issue, anyone who can edit it can do one of three things, each recorded with who, when and why:
+  - Acknowledge it.
+  - Override it with a reason. This can also propose a superseding decision.
+  - Mark it "not a conflict".
+- **Explain.** A Rovo agent answers "why did we decide X", "what affects this issue", "does this plan contradict anything" and "what conflicts are open". It uses the same deterministic matcher and the same permission checks.
 
-## 2. Platform targets
+**Trust model:** Rovo may propose and explain. It never decides. TypeScript code decides what is flagged, and a human approves every decision. Nothing ever blocks saving.
 
-| Item             | Choice                                                                         | Source                               |
-| ---------------- | ------------------------------------------------------------------------------ | ------------------------------------ |
-| Products         | Jira (P0), Confluence (P0.5 capture)                                           | —                                    |
-| Function runtime | `nodejs26.x` (docs: "recommended"; `nodejs24.x` and `nodejs22.x` also allowed) | manifest-reference                   |
-| Local CLI        | Node 24.24.0 (CLI supports 22.x/24.x only)                                     | getting-started (updated 2026-11-26) |
-| UI               | UI Kit (`render: native`)                                                      | DECISIONS.md D-03                    |
-| Storage          | Forge SQL                                                                      | DECISIONS.md D-04                    |
-| Egress           | **None**. Aim for Runs on Atlassian eligibility                                | §8                                   |
+## 2. Platform
 
-## 3. Modules (all keys verified in the module reference)
+| Item    | Choice                                                                  |
+| ------- | ----------------------------------------------------------------------- |
+| Product | Jira (the app is installed in Jira only; see D-11)                      |
+| Runtime | `nodejs26.x`, arm64, 256 MB                                             |
+| UI      | UI Kit (`render: native`), Atlassian Design System tokens, light/dark   |
+| Storage | Forge SQL (one database per installation)                               |
+| AI      | Rovo only (agent, actions, skills). No Forge LLM APIs                   |
+| Egress  | None. Every deploy reports "eligible for the Runs on Atlassian program" |
 
-| Module             | Key                            | Purpose                                                                                                             | Tier    |
-| ------------------ | ------------------------------ | ------------------------------------------------------------------------------------------------------------------- | ------- |
-| Issue panel        | `jira:issuePanel`              | Shows conflicts on this issue and lets the user resolve them. Also shows drafts captured from this issue's comments | P0      |
-| Global page        | `jira:globalPage`              | Decision register: list, draft review, approve, edit scope and rules, manual form                                   | P0      |
-| Project permission | `jira:projectPermission`       | Custom **"Approve decisions"** permission that admins grant in permission schemes                                   | P0      |
-| Trigger            | `trigger`                      | `avi:jira:created:issue`, `avi:jira:updated:issue`, `avi:jira:commented:issue`, with filter `ignoreSelf: true`      | P0      |
-| Consumer + queue   | `consumer`                     | Backfill: when a decision is approved or revised, re-evaluate in-scope issues in bounded batches                    | P0      |
-| Function           | `function`                     | Handlers for the above                                                                                              | P0      |
-| Byline item        | `confluence:contentBylineItem` | "Decisions on this page": capture drafts from the page                                                              | P0.5    |
-| Trigger            | `trigger`                      | `avi:confluence:created:page`, `avi:confluence:updated:page` (capture only)                                         | P0.5    |
-| Scheduled trigger  | `scheduledTrigger`             | Weekly personal-data reporting (privacy API); optional reconcile                                                    | Phase 5 |
+## 3. Modules
 
-Not used: Confluence has no `pagePanel` module. Its options are `contentBylineItem`, `pageBanner`
-and `contentAction`. `pageBanner` is a possible later addition to surface Confluence conflicts (P4).
+| Module                   | Key                                                       | Purpose                                                                |
+| ------------------------ | --------------------------------------------------------- | ---------------------------------------------------------------------- |
+| `sql`                    | `main`                                                    | Forge SQL database                                                     |
+| `jira:globalPage`        | `decision-register`                                       | Register: drafts, approved, history; editor; rule tester; impact view  |
+| `jira:issuePanel`        | `decision-panel`                                          | Conflicts on this issue, resolve actions, drafts, connected work       |
+| `jira:projectPermission` | `approve-decisions`                                       | Custom "Approve decisions" permission                                  |
+| `trigger`                | `issue-changed`                                           | `avi:jira:created:issue`, `avi:jira:updated:issue`, `ignoreSelf: true` |
+| `trigger`                | `issue-commented`                                         | `avi:jira:commented:issue`, `ignoreSelf: true` (capture drafts)        |
+| `trigger`                | `app-lifecycle`                                           | `avi:forge:installed:app`, `avi:forge:upgraded:app` → migrations       |
+| `scheduledTrigger`       | `hourly-migrations`, `weekly-privacy-report`              | Migration safety net; personal data reporting                          |
+| `consumer`               | `migration-consumer`, `backfill-consumer`                 | Schema migrations; bounded re-check after approve or revise            |
+| `rovo:agent`             | `decision-ledger-agent`                                   | "Decision Ledger" agent                                                |
+| `rovo:skill`             | `decision-check` (read-only), `decision-capture` (create) | Reusable playbooks; the agent only sees tools that come through skills |
+| `action`                 | 5 × GET, 1 × CREATE                                       | See §7                                                                 |
 
 ## 4. Data flow
 
 ```
-Jira issue created/updated/commented
-        │  (trigger, ignoreSelf, at-most 25 s runtime)
+Jira issue created / updated                      Jira comment with "Decision:" lines
+        │ trigger (asApp, ignoreSelf)                     │ trigger
+        ▼                                                 ▼
+re-fetch issue (asApp) → WorkItem                  parse markers → INSERT draft (UNIQUE source) → audit
         ▼
-normalize(issue) ─► contentHash = sha256(summary + description text + labels + components)
-        │
-        ├─ comment contains "Decision:" marker ─► insert DRAFT (inert)
+approved decisions in scope (project / labels / components; empty scope = never)
         ▼
-load APPROVED decisions whose scope matches (project / labels / components)
+matcher(text, rules)  — pure, bounded, deterministic
         ▼
-matcher(text, decision.rules)  ── pure, deterministic, unit-tested
+INSERT evaluation  PK = type:id:contentHash:decisionId:revision   ← duplicate events are no-ops
         ▼
-INSERT evaluation ... UNIQUE(item, contentHash, decisionId, decisionRev)   ← idempotency
-        ▼
-upsert flag (one open flag per item×decision) ─► issue panel reads flags
+conditional upsert of flag (one per issue × decision)            ← lost races retried once
 
-Decision approved / revised ─► push {decisionId, rev, cursor} to queue
-        ▼
-consumer: JQL page of in-scope issues (bounded batch) → evaluate → push next cursor
+Approve / revise ─► queue {decisionId, revision, cursor} ─► consumer: one JQL page (50) per run,
+                    stops on a newer revision, at most 500 issues per backfill
 ```
 
-**Results:** `NO_CONFLICT | POSSIBLE_CONFLICT | REVIEW_REQUIRED`
+The flag state machine is in `src/domain/flagState.ts`. A new revision of the decision or an edit to the issue re-opens a flag. "Not a conflict" and "overridden" stick for the same revision. No conflict on re-check clears the flag.
 
-- `POSSIBLE_CONFLICT`: a contradiction phrase matched.
-- `REVIEW_REQUIRED`: the item is in scope and touches the decision's subject terms, but no contradiction phrase matched. Shown quietly.
-- Nothing ever blocks saving. The app only reads Jira and never writes to issues.
+## 5. Storage (Forge SQL)
 
-## 5. Storage schema (Forge SQL, created by `migrationRunner`)
+| Table            | Key                                      | Holds                                                                                             |
+| ---------------- | ---------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| `decisions`      | `id`, UNIQUE `(source_type, source_ref)` | Decision text, scope/rules/deciders as JSON, status, revision, source link and ≤1000-char excerpt |
+| `evaluations`    | `eval_key`                               | One row per (item content, decision revision), with the matched phrases                           |
+| `flags`          | `(item_type, item_id, decision_id)`      | Current state per issue × decision; index `(decision_id, status)`                                 |
+| `resolutions`    | `id`                                     | Append-only: acknowledge / override (reason) / not a conflict                                     |
+| `decision_audit` | `id`                                     | Append-only: create, edit, approve, revoke, supersede                                             |
 
-```sql
-decisions(
-  id VARCHAR(36) PK, revision INT NOT NULL, title VARCHAR(200), statement TEXT, rationale TEXT,
-  status ENUM('draft','approved','superseded','revoked'),
-  scope_json JSON,            -- {jiraProjects:[], labels:[], components:[], confluenceSpaces:[]}
-  rules_json JSON,            -- {contradictionPhrases:[], aliases:{}, subjectTerms:[]}
-  source_type ENUM('jira_comment','confluence_page','manual'), source_ref VARCHAR(500),
-  source_excerpt VARCHAR(1000),  -- minimal excerpt only
-  supersedes_id VARCHAR(36) NULL,
-  created_by VARCHAR(128), approved_by VARCHAR(128) NULL, approved_at DATETIME NULL,
-  updated_at DATETIME, UNIQUE(source_type, source_ref)   -- re-capturing the same source is a no-op
-)
-decision_deciders(decision_id, account_id, PRIMARY KEY(decision_id, account_id))
-evaluations(
-  id BIGINT AUTO_INCREMENT PK, item_type ENUM('jira_issue','confluence_page'), item_id VARCHAR(64),
-  content_hash CHAR(64), decision_id VARCHAR(36), decision_rev INT,
-  result ENUM('NO_CONFLICT','POSSIBLE_CONFLICT','REVIEW_REQUIRED'), matched_json JSON, created_at DATETIME,
-  UNIQUE(item_type, item_id, content_hash, decision_id, decision_rev)   -- duplicate events are no-ops
-)
-flags(
-  item_type, item_id, decision_id, status ENUM('open','acknowledged','overridden','false_positive'),
-  last_evaluation_id, updated_at, PRIMARY KEY(item_type, item_id, decision_id)
-)
-resolutions(id PK, item_type, item_id, decision_id, decision_rev, action, reason TEXT,
-            actor_account_id, created_at, new_decision_id NULL)   -- append-only audit
-```
+Migrations run through `migrationRunner`, enqueued on install, on upgrade and hourly. Timestamps are epoch ms. Every query is parameterized, and LIMIT values are clamped integers.
 
-Stored data is limited to Atlassian IDs and keys, the decision text, and excerpts of at most 1,000 characters.
-The app never stores whole issue descriptions or page bodies. The content hash is computed in memory.
+**Minimal data.** The app stores Atlassian ids and keys, the decision text, and short excerpts. It never stores issue descriptions or page bodies; the content hash is computed in memory. Names are looked up live, as the viewer. Personal data is account ids only, and they are reported weekly (§9).
 
-**Limits that matter** (limits-sql): 128 MiB in development, 1 GiB in production; 150 DML requests per second;
-SELECT timeout 5 s. Forge storage is data-residency enabled (hosted-storage-data-lifecycle).
+## 6. Permissions (server side, as the user, fail closed)
 
-## 6. Permissions model (server side, fail closed)
+| Action                            | Check                                                                                                                  |
+| --------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| See a decision (register, Rovo)   | `BROWSE_PROJECTS` on at least one project in its scope. Empty scope means nobody sees it                               |
+| See the panel / flags on an issue | Issue re-fetched `asUser()`. Without access the panel shows nothing                                                    |
+| See a decision's source excerpt   | The viewer can open the source issue; otherwise it shows "restricted"                                                  |
+| Save a draft / edit               | `BROWSE_PROJECTS` on every project in scope                                                                            |
+| Approve, revise, revoke           | Custom permission **or** `ADMINISTER_PROJECTS` on **every** scoped project (old and new scope); `*` needs `ADMINISTER` |
+| Resolve a flag                    | `EDIT_ISSUES` on the issue                                                                                             |
+| Rovo: list conflicts, impact view | Each flagged issue re-read `asUser()`. Restricted issues are dropped, never counted                                    |
+| Rovo: propose a draft             | Identity from the invocation context (never from inputs); `BROWSE_PROJECTS` on every named project; `*` refused        |
 
-| Action                           | Check (in resolver, `asUser()` where noted)                                                                                 | On error                                     |
-| -------------------------------- | --------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
-| View panel on issue              | Jira only renders the panel for users who can see the issue. Resolver re-fetches the issue `asUser()`                       | Show nothing                                 |
-| See decision source excerpt      | `asUser()` read of the source (Jira comment or Confluence page)                                                             | Show "source restricted" without the excerpt |
-| Approve, edit, revoke a decision | Custom "Approve decisions" permission **or** `ADMINISTER_PROJECTS` on **every** project in scope (`asUser()` mypermissions) | Deny                                         |
-| Resolve a flag                   | User can **edit** the issue (`asUser()` permissions check)                                                                  | Deny                                         |
-| Create a draft                   | Any user who can view the source item                                                                                       | Deny                                         |
+Any error in a permission call means **deny**. Since v5.6 the HTTP status is logged, with no user data. Display conditions are never used for authorization.
 
-Display conditions only control what is shown. They are never used for authorization.
-Event handlers run with `asApp()`. Anything they store is shown later only through the `asUser()` checks above.
+## 7. Rovo
 
-## 7. Scopes (least privilege; justify each)
+| Action                         | Verb   | Does                                                                                              |
+| ------------------------------ | ------ | ------------------------------------------------------------------------------------------------- |
+| `search-decisions`             | GET    | Approved decisions the caller can see, by words and/or project                                    |
+| `explain-decision`             | GET    | What, why, who decided, who approved, when, source link                                           |
+| `check-text-against-decisions` | GET    | Runs the matcher on a plan or draft ticket. Stores nothing                                        |
+| `decisions-affecting-issue`    | GET    | Flags on an issue and its child issues (JQL `parent =`, as the user)                              |
+| `list-open-conflicts`          | GET    | Unresolved flags on issues the caller can open, grouped by decision                               |
+| `propose-decision`             | CREATE | Saves a decision the user confirmed as an inert draft. Rovo shows its own "Please review" card ✅ |
 
-| Scope                                                                                                                                      | Why                                                                                                                                                     | Tier    |
-| ------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
-| `read:jira-work`                                                                                                                           | Required by the issue created, updated and commented events (events-reference/jira). Also used to read issue fields and search in-scope issues with JQL | P0      |
-| `storage:app`                                                                                                                              | App storage API (scopes-forge). **VERIFY** whether Forge SQL needs it                                                                                   | P0      |
-| `read:confluence-content.summary`                                                                                                          | Required by Confluence page events (events-reference/confluence)                                                                                        | P0.5    |
-| Confluence page-body read scope                                                                                                            | Parse the "Decision" section when capturing. **VERIFY** the exact scope with `forge lint`                                                               | P0.5    |
-| `read:graph:project:jira`, `read:graph:team:atlassian`, `read:graph:issue:jira`, `read:graph:page:confluence`, `read:graph:user:atlassian` | Teamwork Graph reads (§9). Added only if the spike passes                                                                                               | P2      |
-| `report:personal-data`                                                                                                                     | Privacy API, for reporting stored account IDs (Marketplace requirement)                                                                                 | Phase 5 |
+All inputs come from the LLM. They are Zod-validated and never used for authorization. Outputs use plain words ("Possible conflict"), never internal codes.
 
-Deliberately **not** requested: `write:jira-work` (the app never edits issues), `write:confluence-content`
-(only needed for trashed and deleted page events, which the app doesn't use), and any `external.fetch` permission.
+Verified limits ✅:
 
-## 8. Runs on Atlassian
+- An agent built with Forge cannot read the Confluence page being viewed.
+- The actions do not run on Confluence pages, because the app is installed in Jira only.
+- So capture from Confluence happens in Jira's Rovo chat, from pasted text plus the page link. Only the numeric page id is kept from the link (`src/domain/links.ts`).
 
-Criteria (runs-on-atlassian): only Atlassian-hosted compute and storage, data residency that matches the host,
-and no egress except analytics that excludes in-scope End-User Data. Eligibility is detected automatically
-and can be checked with `forge eligibility`.
+## 8. Teamwork Graph (read only)
 
-**What would disqualify the app:** any `permissions.external` fetch, script, image or style entry, Forge Remote,
-third-party analytics carrying user data, or an icon or font loaded from an external URL.
-The plan: bundled icons only, no remotes, run `forge eligibility` in CI before every release.
-Docs note: Preview releases of Forge SQL may report inaccurate eligibility, and redeploying fixes it.
+Curated queries are called `asUser()`, so results are permission-filtered by the graph:
 
-## 9. Teamwork Graph (P2): what is actually possible
+- `atlassianTeamsBySpace`: teams linked to each project in a decision's scope (impact view, issue panel).
+- `jiraSpaceWorkItems`: most recently updated work per scoped project, marked with this decision's flag (impact view). On the demo site it returned only recently active items, so it is labelled "most recently updated", not "all".
+- `jiraWorkItemHierarchy`: related work on the issue panel. Preview limitation: any `kinds` argument fails with "In evaluation not implemented yet", and without it the result was empty on both sites.
 
-Verified facts (call-the-teamwork-graph-api, teamwork-graph/scopes, limitations-and-considerations):
+Scopes: `read:graph:issue:jira`, `read:graph:project:jira`, `read:graph:team:atlassian`. Graph failures degrade to a short notice; they never break the panel. The graph's write path (`graph:connector`) is for third-party data and was not used (D-06).
 
-- **Read only.** "All Teamwork Graph API scopes are read-only — there is no write access."
-- It's in Preview, supported, and its schema may change with one month's notice. Raw Cypher isn't available to new apps; use **curated queries** or persisted Cypher.
-- Calls are `asUser()` only, from a resolver or the bridge, and every row is permission-filtered for that user. **They can't be called from event triggers.**
-- **Installing an app with graph scopes requires an organization admin.** A missing scope fails _silently_: the query returns without that data.
-- Writing via `graph:connector` exists but is meant for **third-party** data. It's Jira-only, admins configure it as a Rovo connector, and there's no "decision" object type. **Not viable** (DECISIONS.md D-06).
+## 9. Privacy
 
-**Planned read integration** (curated queries, max 25 rows each):
+A weekly scheduled trigger reports every stored account id with `privacy.reportPersonalData`. For accounts reported `closed`, the id is replaced with `erased-account` everywhere: creator, approver, deciders, resolvers and audit. `updated` needs no action, because no profile data is cached. See [PRIVACY.md](PRIVACY.md).
 
-- `atlassianTeamsBySpace(spaceAri)`: "Teams affected" by a decision scoped to that Jira project.
-- `jiraWorkItemHierarchy(id)`: roll a child issue's conflicts up to its epic ("what decisions affect this epic").
-- `confluencePageOwners(id)`, `confluencePageContributors(id)`: suggest deciders when capturing from a page.
+## 10. Scopes (least privilege)
 
-**Gate:** the first step in Phase 4 is an `echo` query spike on rohanmoholkar.atlassian.net (Free plan).
-If the API is unavailable there, we claim nothing for the Teamwork Graph bonus.
+| Scope                       | Why                                                                                                                                                |
+| --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `read:jira-work`            | Required by the issue created, updated and commented events. Read issues and comments; JQL search for backfill and child issues; permission checks |
+| `read:jira-user`            | Show deciders and approvers by name in Rovo answers (`/rest/api/3/user`, as the user)                                                              |
+| `read:graph:issue:jira`     | Teamwork Graph work items                                                                                                                          |
+| `read:graph:project:jira`   | Teamwork Graph space (project) nodes                                                                                                               |
+| `read:graph:team:atlassian` | Teams linked to a project                                                                                                                          |
 
-## 10. MCP and Rovo
+Not requested:
 
-The `rovo:mcp` module (Preview) can expose tools to third-party MCP clients, but **requires Rovo to be activated**
-(build-a-hello-world-rovo-mcp). Rovo is not available on the target site, so P1 and P4 (MCP) are **out**.
-See DECISIONS.md D-02.
+- `write:jira-work`: the app never writes to Jira.
+- Any Confluence scope: see D-11.
+- `storage:app`: Forge SQL does not need it.
+- Any `permissions.external`.
 
 ## 11. Bounds and resilience
 
-- Trigger handlers: 25 s runtime (limits-invocation). Each event does one issue fetch, one SQL read of in-scope decisions, and N matcher calls in memory. Target under 2 s.
-- Consumer: 55 s by default (up to 900 s with `timeoutSeconds`). Each run handles one JQL page of at most 50 issues, then pushes the next cursor. Async events are delivered at least once and the cyclic push limit is 1,000, so the backfill is capped at 1,000 batches and idempotent.
-- Retries: return `InvocationError` with `retryAfter` on 429 or transient errors. At most 4 retries.
-- The matcher enforces input caps: text is truncated to 20,000 characters, each decision has at most 50 phrases, and each phrase is at most 200 characters. Patterns are literal or glob only, with no user-supplied regular expressions (prevents ReDoS).
+| Limit                                | Value                                                                                    |
+| ------------------------------------ | ---------------------------------------------------------------------------------------- |
+| Matcher text                         | 20,000 chars; 50 phrases × 200 chars; ≤12 tokens a phrase; 300 compiled phrases; 20 hits |
+| Decisions evaluated per item         | 200                                                                                      |
+| Backfill                             | 50 issues per run, 500 per decision revision, stops on a newer revision                  |
+| Event retries                        | `InvocationError` with `retryAfter` 30 s on 429 / 5xx                                    |
+| Rovo / impact view                   | ≤30 flags re-checked as the user, ≤15 shown, ≤5 projects in the graph view               |
+| Teamwork Graph                       | `first` clamped to 25 (curated-query limit)                                              |
+| No user-supplied regular expressions | Patterns are literal words plus `*` for exactly one word                                 |
