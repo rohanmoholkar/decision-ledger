@@ -85,6 +85,7 @@ Forge storage is not shared between products. The Forge SQL docs say data stored
 - Same page and same statement are idempotent, via `source_ref = pageId:sha256(statement)`.
 
 Observed limits (demo site, 2026-12-18):
+
 - A Forge agent cannot read the Confluence page being viewed. It gets the page only as a reference.
 - The agent shows up on Confluence pages, but its actions do not run there: the function is never invoked, because the app is installed in Jira only. Capture therefore happens in Jira's Rovo chat, with pasted text and the page link. The prompt and skill say so.
 

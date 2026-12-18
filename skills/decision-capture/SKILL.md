@@ -3,6 +3,7 @@ name: decision-capture
 description: Turn decisions the user pastes from a meeting note, Confluence page or chat into inert Decision Ledger drafts, after the user confirms the exact text. Use when the user asks to capture, record or save a decision.
 allowed-tools: propose-decision
 ---
+
 # Decision capture
 
 Rovo proposes; a person decides. Drafts never flag or block anything until someone with the "Approve decisions" permission approves them in the Decision Ledger app.

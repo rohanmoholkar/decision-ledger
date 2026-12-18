@@ -15,6 +15,7 @@ Bonus targets: Rovo agents, Teamwork Graph, Marketplace, MCP (optional).
 - 22 Dec: install link, Marketplace pack, demo video, Devpost
 
 ## Current phase
+
 P0, P1 (Rovo: 6 actions, 2 skills), TWG impact view and Confluence capture via Rovo **working on the demo site** (2026-12-18, v5.7.0). Next: Phase 5 hardening (action tests, CI, security review, docs, seed script), then Phase 6 submission.
 
 ## Done
@@ -61,6 +62,7 @@ P0, P1 (Rovo: 6 actions, 2 skills), TWG impact view and Confluence capture via R
 - 2026-12-18: Main site rohanmoholkar upgraded to v5 with user OK (adds read:jira-user). Both installs Up-to-date. The Rovo agent will not appear there (no Rovo UI on that site); the demo site is the Rovo/demo site.
 
 ## Next
+
 1. Phase 4: Teamwork Graph access spike (echo query as the user), then read integration if it works.
 2. P0.5: Confluence capture (byline item + page events).
 3. Phase 5: hardening, docs, seed data, CI. Phase 6: distribution and submission pack.
@@ -74,6 +76,7 @@ P0, P1 (Rovo: 6 actions, 2 skills), TWG impact view and Confluence capture via R
 - Is Rovo enabled on the site? Is there a JSM or Bitbucket workspace?
 
 ## Decisions made
+
 - 2026-12-18: GitHub repo https://github.com/rohanmoholkar/decision-ledger is **private** (user's choice). Make it public before Devpost only with the user's OK.
 
 - 2026-12-18: Repo and package name `decision-ledger`. Product name "Decision Ledger". The local folder stays `atlassian`.
