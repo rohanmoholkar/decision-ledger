@@ -53,7 +53,8 @@ P1 (Rovo) **working on the demo site** (2026-12-18). Next: Decision impact view 
 - 2026-12-18: User chose the demo site. `forge site provision` gave **https://one-atlas-g0c6l.atlassian.net** (enterprise Jira, Confluence, JSM and Rovo; expires 2027-03-17). App installed there in Jira (development).
 - 2026-12-18: P1 built: 4 read-only Rovo actions (search-decisions, explain-decision, check-text-against-decisions, decisions-affecting-issue), the `rovo:agent` "Decision Ledger", a reusable `rovo:skill` decision-check (Preview), and `app.rovo` metadata. New scope read:jira-user (decider names). v5.0.0 is still eligible for Runs on Atlassian.
 - 2026-12-18: **P1 verified live on the demo site**: created and approved "All payments go through PayGate" (PLAT, MOB). In Rovo Chat the Decision Ledger agent answered a plan check with POSSIBLE_CONFLICT, the matched phrase "stripe sdk", what/why/who/when, next steps, and the matching caveat, without deciding anything.
-- The main site (rohanmoholkar) is still on the older major version. It needs `forge install --upgrade` (adds read:jira-user) when the user OKs it.
+- 2026-12-18: Added Rovo action `list-open-conflicts` (unresolved flags the user can see, re-checked asUser per issue), plain-language result labels, generic PROJ-123 examples. Deployed v5.1.0 (Runs on Atlassian eligible). Not yet verified in Rovo Chat.
+- 2026-12-18: Main site rohanmoholkar upgraded to v5 with user OK (adds read:jira-user). Both installs Up-to-date. The Rovo agent will not appear there (no Rovo UI on that site); the demo site is the Rovo/demo site.
 
 ## Next
 1. Phase 4: Teamwork Graph access spike (echo query as the user), then read integration if it works.
@@ -73,7 +74,7 @@ P1 (Rovo) **working on the demo site** (2026-12-18). Next: Decision impact view 
 
 - 2026-12-18: Repo and package name `decision-ledger`. Product name "Decision Ledger". The local folder stays `atlassian`.
 - 2026-12-18: ~~Rovo dropped~~ **Reversed**: the user chose to provision a demo site; P1 is back in scope and works there.
-- 2026-12-18: Develop on rohanmoholkar.atlassian.net, which has Jira and Confluence.
+- 2026-12-18: Develop on rohanmoholkar.atlassian.net (Jira only; no Confluence there, see Done). Rovo, Confluence and the demo video use https://one-atlas-g0c6l.atlassian.net.
 - Use Node 24.x LTS locally, pinned in .nvmrc. Docs (updated 2026-11-26): the CLI supports 22.x (22.23.4 or later) and 24.x (24.22.1 or later). Recommended install route on macOS is nvm.
 
 ## Verified facts (with doc date)
