@@ -16,9 +16,19 @@ const migrationQueue = new Queue({ key: MIGRATION_QUEUE });
 const backfillQueue = new Queue<BackfillBody>({ key: BACKFILL_QUEUE });
 const store = new SqlStore();
 
-/** Trigger (installed/upgraded) and hourly scheduled trigger: ask the consumer to apply pending migrations. */
+/**
+ * Trigger (installed/upgraded) and hourly scheduled trigger: ask the consumer to apply pending migrations.
+ * A failed push is logged, not thrown: the hourly trigger is the retry (observed: one transient 400).
+ */
 export async function enqueueMigrations(): Promise<void> {
-  await migrationQueue.push({ body: {} });
+  try {
+    await migrationQueue.push({ body: {} });
+  } catch (e) {
+    console.warn(
+      'could not enqueue migrations; the hourly trigger will retry',
+      e instanceof Error ? e.message : 'unknown',
+    );
+  }
 }
 
 /** Consumer: docs-recommended retry loop around migrationRunner.run(). */

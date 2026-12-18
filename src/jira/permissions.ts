@@ -19,8 +19,13 @@ async function have(query: Record<string, string>, permission: string): Promise<
     const res = await api
       .asUser()
       .requestJira(route`/rest/api/3/mypermissions?${params}`, { headers: { Accept: 'application/json' } });
-    if (!res.ok) return false;
+    if (!res.ok) {
+      const kind = permission.startsWith('ari:') ? 'custom' : permission;
+      console.warn(`permission check refused (denying): ${kind} -> HTTP ${String(res.status)}`);
+      return false;
+    }
     const parsed = myPermissionsSchema.safeParse(await res.json());
+    if (!parsed.success) console.warn('permission check: unexpected response shape (denying)');
     return parsed.success && parsed.data.permissions[permission]?.havePermission === true;
   } catch (e) {
     console.warn('permission check failed (denying)', e instanceof Error ? e.message : 'unknown');

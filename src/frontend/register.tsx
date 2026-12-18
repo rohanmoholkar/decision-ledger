@@ -545,6 +545,11 @@ function Editor({ id, projects, onDone }: { id: string | null; projects: Project
         <Stack space="space.050">
           <Heading size="xsmall">Captured from</Heading>
           <Text>“{decision.sourceExcerpt}”</Text>
+          {decision.sourceUrl !== '' && (
+            <Link href={decision.sourceUrl}>
+              {decision.sourceType === 'confluence_page' ? 'Open the Confluence page' : 'Open the source'}
+            </Link>
+          )}
         </Stack>
       )}
       {decision?.approvedBy && (

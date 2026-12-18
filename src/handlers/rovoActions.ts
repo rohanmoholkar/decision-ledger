@@ -6,6 +6,7 @@
  */
 import api, { route } from '@forge/api';
 import { z } from 'zod';
+import { confluencePageIdFromLink } from '../domain/links';
 import { compileRules, matchText } from '../domain/matcher';
 import { isInScope } from '../domain/scope';
 import type { Decision } from '../domain/types';
@@ -58,6 +59,7 @@ const proposeInput = z.object({
   why: optionalText(1000),
   projectKeys: optionalText(120),
   avoidPhrases: optionalText(2000),
+  sourceLink: optionalText(2000),
   context: actionContext,
 });
 /** Second argument of an action function; only the caller's identity is read from it. */
@@ -383,11 +385,14 @@ export const proposeDecision = (payload: unknown, context?: unknown) =>
     const contentId =
       typeof cf?.contentId === 'string' || typeof cf?.contentId === 'number' ? String(cf.contentId) : '';
     const issueKey = contextIssueKey(input.context);
+    const linkedPage = confluencePageIdFromLink(input.sourceLink);
     const source: ProposalSource = /^\d{1,20}$/.test(contentId)
       ? { kind: 'confluence_page', contentId }
-      : issueKey !== undefined
-        ? { kind: 'jira_issue', issueKey }
-        : { kind: 'chat' };
+      : linkedPage !== undefined
+        ? { kind: 'confluence_page', contentId: linkedPage }
+        : issueKey !== undefined
+          ? { kind: 'jira_issue', issueKey }
+          : { kind: 'chat' };
 
     try {
       const { decision, duplicate } = await proposeDraft(store, realDeps, {

@@ -74,3 +74,24 @@ Partner Agreement, and is the user's decision (human gate 6B).
 ## D-10 No external egress
 
 No `permissions.external`, no Forge Remote, no analytics. Icons are bundled. `forge eligibility` is checked before every release.
+
+## D-11 Confluence capture goes through Rovo in Jira, not a Confluence install (2026-12-18)
+
+Forge storage is not shared between products. The Forge SQL docs say data stored for one Atlassian app "is not accessible from other Atlassian apps". So a Confluence page event handler could not write to the register's database. Atlassian's docs also say an app compatible with both Jira and Confluence "can only be listed on Marketplace as paid apps". The user chose the Rovo route:
+
+- `propose-decision` (actionVerb CREATE) saves a decision the user confirmed in chat as an inert draft. Rovo shows its own "Please review" card before a CREATE action runs (observed 2026-12-18).
+- It lives in a second skill, `decision-capture`. The agent only saw tools that came through its skills (observed). `decision-check` stays read-only so other agents can reuse it safely.
+- The Confluence link is reduced to a numeric page id (`src/domain/links.ts`) and rebuilt as a same-site relative link, so LLM-supplied URLs are never stored.
+- Same page and same statement are idempotent, via `source_ref = pageId:sha256(statement)`.
+
+Observed limits (demo site, 2026-12-18):
+- A Forge agent cannot read the Confluence page being viewed. It gets the page only as a reference.
+- The agent shows up on Confluence pages, but its actions do not run there: the function is never invoked, because the app is installed in Jira only. Capture therefore happens in Jira's Rovo chat, with pasted text and the page link. The prompt and skill say so.
+
+## D-12 Rovo-facing outputs use plain language (2026-12-18)
+
+Actions return "Possible conflict", "Review suggested", "Open", and so on, never enum codes. They give no example issue keys that may not exist on the site. Results stay deterministic. Rovo only phrases them.
+
+## D-13 Decision impact view reuses existing scopes (2026-12-18)
+
+The impact view on an approved decision uses `atlassianTeamsBySpace` and `jiraSpaceWorkItems` as the viewer, plus our own flags with each issue re-read as the viewer. It needs no new scopes. On the demo site the graph returned only recently active items (1 of 1000+ in PLAT), so it is labelled "most recently updated work" and is not presented as complete.
