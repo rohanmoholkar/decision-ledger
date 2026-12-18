@@ -371,4 +371,11 @@ export class SqlStore implements Store {
     );
     return Object.fromEntries(r.map((x) => [x.decision_id, Number(x.n)]));
   }
+
+  async listUnresolvedFlags(limit: number): Promise<StoredFlag[]> {
+    const r = await rows(
+      `SELECT * FROM flags WHERE status IN ('open', 'acknowledged') ORDER BY updated_at DESC LIMIT ${safeLimit(limit, 200)}`,
+    );
+    return r.map(toFlag);
+  }
 }

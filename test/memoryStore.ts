@@ -98,6 +98,13 @@ export class MemoryStore implements Store {
       if (f.status === 'open') out[f.decisionId] = (out[f.decisionId] ?? 0) + 1;
     return out;
   }
+  async listUnresolvedFlags(limit: number) {
+    return [...this.flags.values()]
+      .filter((f) => f.status === 'open' || f.status === 'acknowledged')
+      .sort((a, b) => b.updatedAt - a.updatedAt)
+      .slice(0, limit)
+      .map(clone);
+  }
 }
 
 export function testDeps(start = 1_700_000_000_000): Deps {

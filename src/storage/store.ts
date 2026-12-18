@@ -64,4 +64,6 @@ export interface Store {
   listResolutionsForItem(itemType: ItemType, itemId: string, limit: number): Promise<Resolution[]>;
   insertAudit(a: AuditEntry): Promise<void>;
   countOpenFlagsByDecision(): Promise<Record<string, number>>;
+  /** Unresolved flags (open or acknowledged) across all items, most recently updated first. */
+  listUnresolvedFlags(limit: number): Promise<StoredFlag[]>;
 }

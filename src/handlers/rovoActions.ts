@@ -45,6 +45,22 @@ const checkInput = z.object({
   context: actionContext,
 });
 const affectingInput = z.object({ issueKey: optionalText(20), context: actionContext });
+const openInput = z.object({ projectKey: optionalText(10), context: actionContext });
+
+/** Plain-language labels, so the agent never has to translate internal enum values. */
+const RESULT_TEXT: Record<string, string> = {
+  POSSIBLE_CONFLICT: 'Possible conflict',
+  REVIEW_REQUIRED: 'Review suggested',
+  NO_CONFLICT: 'No conflict',
+};
+const FLAG_TEXT: Record<string, string> = {
+  open: 'Open',
+  acknowledged: 'Acknowledged, not yet resolved',
+  overridden: 'Overridden with a reason',
+  false_positive: 'Marked not a conflict',
+  cleared: 'Cleared',
+};
+const OPEN_SCAN = 30;
 
 type ActionResult = Record<string, unknown>;
 
@@ -86,11 +102,9 @@ async function names(ids: string[]): Promise<Record<string, string>> {
   await Promise.all(
     [...new Set(ids)].slice(0, 20).map(async (accountId) => {
       try {
-        const res = await api
-          .asUser()
-          .requestJira(route`/rest/api/3/user?accountId=${accountId}`, {
-            headers: { Accept: 'application/json' },
-          });
+        const res = await api.asUser().requestJira(route`/rest/api/3/user?accountId=${accountId}`, {
+          headers: { Accept: 'application/json' },
+        });
         const u = res.ok ? userSchema.safeParse(await res.json()) : null;
         out[accountId] = u?.success ? u.data.displayName : 'a teammate';
       } catch {
@@ -195,7 +209,7 @@ export const checkText = (payload: unknown) =>
       method: 'Deterministic phrase matching. It misses paraphrases; a person decides what to do.',
       checkedDecisions: candidates.length,
       findings: results.slice(0, MAX_RESULTS).map(({ d, m }) => ({
-        result: m.result,
+        result: RESULT_TEXT[m.result] ?? m.result,
         decision: summary(d, who),
         matched: m.hits.map((h) => ({ phrase: h.phrase, snippet: h.snippet, negated: h.negated })),
       })),
@@ -207,7 +221,7 @@ export const decisionsAffectingIssue = (payload: unknown) =>
   guarded(async () => {
     const input = affectingInput.parse(payload);
     const key = (input.issueKey?.toUpperCase() ?? contextIssueKey(input.context)) || undefined;
-    if (!key || !issueKeyRe.test(key)) return { error: 'Tell me which issue (for example KAN-4).' };
+    if (!key || !issueKeyRe.test(key)) return { error: 'Tell me which issue (for example PROJ-123).' };
 
     const root = await getIssue('user', key);
     if (!root) return { error: `You don't have access to ${key}, or it doesn't exist.` };
@@ -239,10 +253,60 @@ export const decisionsAffectingIssue = (payload: unknown) =>
       childIssuesChecked: children.items.length,
       flags: rows.map((r) => ({
         issue: r.issue,
-        status: r.status,
-        result: r.result,
+        status: FLAG_TEXT[r.status] ?? r.status,
+        result: RESULT_TEXT[r.result] ?? r.result,
         decision: (decisions.get(r.decisionId) as Decision).title,
       })),
       decisionsInScope: inScope.slice(0, MAX_RESULTS).map((d) => summary(d, who)),
+    };
+  });
+
+/**
+ * list-open-conflicts: unresolved flags (open or acknowledged) the user is allowed to see, newest first.
+ * Each issue is re-read as the user, so flags on issues they cannot open are never returned or counted.
+ */
+export const listOpenConflicts = (payload: unknown) =>
+  guarded(async () => {
+    const input = openInput.parse(payload);
+    const project = input.projectKey?.toUpperCase() ?? contextProjectKey(input.context);
+    const visible = new Map((await visibleApproved()).map((d) => [d.id, d]));
+    let flags = (await store.listUnresolvedFlags(200)).filter(
+      (f) => f.itemType === 'jira_issue' && visible.has(f.decisionId),
+    );
+    if (project) flags = flags.filter((f) => f.itemKey.toUpperCase().startsWith(`${project}-`));
+
+    const scanned = flags.slice(0, OPEN_SCAN);
+    const issues = await Promise.all(scanned.map((f) => getIssue('user', f.itemId).catch(() => undefined)));
+    const shown = scanned
+      .map((f, i) => ({ f, issue: issues[i] }))
+      .filter(
+        (x): x is { f: (typeof scanned)[number]; issue: NonNullable<(typeof issues)[number]> } =>
+          x.issue !== undefined,
+      )
+      .slice(0, MAX_RESULTS);
+
+    const hits = await Promise.all(shown.map(({ f }) => store.getEvaluationHits(f.lastEvalKey)));
+    const perDecision = new Map<string, number>();
+    for (const { f } of shown) perDecision.set(f.decisionId, (perDecision.get(f.decisionId) ?? 0) + 1);
+
+    return {
+      method: 'Deterministic phrase matching. It misses paraphrases; a person decides what to do.',
+      project: project ?? null,
+      conflicts: shown.map(({ f, issue }, i) => ({
+        issue: issue.key,
+        summary: issue.summary.slice(0, 200),
+        result: RESULT_TEXT[f.result] ?? f.result,
+        status: FLAG_TEXT[f.status] ?? f.status,
+        decision: visible.get(f.decisionId)?.title ?? '',
+        matched: (hits[i] ?? []).slice(0, 3).map((h) => ({ phrase: h.phrase, snippet: h.snippet })),
+      })),
+      byDecision: [...perDecision.entries()].map(([id, n]) => ({
+        decision: visible.get(id)?.title ?? '',
+        openConflicts: n,
+      })),
+      note:
+        shown.length === MAX_RESULTS || flags.length > OPEN_SCAN
+          ? 'Showing the most recent conflicts only. The Decision Ledger app and issue panels show the rest.'
+          : null,
     };
   });

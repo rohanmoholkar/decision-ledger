@@ -59,14 +59,16 @@ modules:
       icon: resource:icons;decision-ledger.svg
       prompt: resource:agent;prompt.md
       conversationStarters:
+        - What conflicts with our decisions are open right now?
         - What decisions affect this issue?
-        - Why did we make the decisions in this project?
         - Does this plan contradict anything we decided?
+        - Why did we make the decisions in this project?
       actions:
         - search-decisions
         - explain-decision
         - check-text-against-decisions
         - decisions-affecting-issue
+        - list-open-conflicts
       skills:
         - decision-check
   rovo:skill:
@@ -79,6 +81,7 @@ modules:
           - explain-decision
           - check-text-against-decisions
           - decisions-affecting-issue
+          - list-open-conflicts
   action:
     - key: search-decisions
       name: Search decisions
@@ -95,7 +98,7 @@ modules:
           title: Jira project key
           type: string
           required: false
-          description: Only decisions scoped to this Jira project, for example KAN
+          description: Only decisions scoped to this Jira project, for example PROJ
     - key: explain-decision
       name: Explain a decision
       function: action-explain
@@ -122,7 +125,7 @@ modules:
           title: Jira project key
           type: string
           required: false
-          description: The Jira project the work belongs to, for example KAN
+          description: The Jira project the work belongs to, for example PROJ
     - key: decisions-affecting-issue
       name: Decisions affecting an issue
       function: action-affecting
@@ -133,7 +136,18 @@ modules:
           title: Issue key
           type: string
           required: false
-          description: The Jira issue key, for example KAN-4. Leave empty to use the issue being viewed.
+          description: The Jira issue key, for example PROJ-123. Leave empty to use the issue being viewed.
+    - key: list-open-conflicts
+      name: List open conflicts
+      function: action-open
+      actionVerb: GET
+      description: List the unresolved conflicts Decision Ledger has flagged on Jira issues the user can see, newest first, with the decision, the matched phrase and the issue. Use it to summarize or review current contradictions, optionally for one project.
+      inputs:
+        projectKey:
+          title: Jira project key
+          type: string
+          required: false
+          description: Only conflicts in this Jira project, for example PROJ. Leave empty for all projects.
   function:
     - key: action-search
       handler: index.searchDecisions
@@ -143,6 +157,8 @@ modules:
       handler: index.checkText
     - key: action-affecting
       handler: index.decisionsAffectingIssue
+    - key: action-open
+      handler: index.listOpenConflicts
     - key: register-resolver
       handler: index.registerResolver
     - key: panel-resolver
