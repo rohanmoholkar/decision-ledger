@@ -16,7 +16,7 @@ Bonus targets: Rovo agents, Teamwork Graph, Marketplace, MCP (optional).
 
 ## Current phase
 
-P0, P1 (Rovo: 6 actions, 2 skills), TWG impact view and Confluence capture via Rovo **working on the demo site** (2026-12-18, v5.7.0). Phase 5 mostly done (v5.11.0). Remaining: verify the privacy trigger run, re-run the walkthrough on a clean install, screenshots. Next: Phase 6 submission.
+P0, P1 (Rovo: 6 actions, 2 skills), TWG impact view and Confluence capture via Rovo **working on the demo site** (2026-12-18, v5.7.0). Phase 6 in progress: production deployed, submission pack written. Waiting on the user's gates (install link, clean-install site, Marketplace, repo visibility). The video is deferred.
 
 ## Done
 
@@ -68,6 +68,21 @@ P0, P1 (Rovo: 6 actions, 2 skills), TWG impact view and Confluence capture via R
   - `scripts/seed-demo.mjs`: the user runs it with their own token.
   - Docs: README, ARCHITECTURE (as built), TESTING, PRIVACY, docs/JUDGE-WALKTHROUGH.
   - Security review (manual; FSRT and OpenGrep not run because they need a download approval) in security-audit-artifacts/SECURITY-REVIEW.md: 1 Low finding (restricted comments), fixed in v5.11.0, plus the `*` scope concern, also fixed.
+- 2026-12-18 **Phase 6 started** (the video is deferred by the user).
+  - Deployed to **production** (prod v2.0.0, Runs on Atlassian eligible); not installed anywhere yet.
+  - Read the official Codegeist 2026 rules (codegeist2026.devpost.com/rules):
+    - Deadline: 22 Dec 2026, 12:00 PT. Judging: 5 Jan to 3 Feb 2027.
+    - Required: install link plus instructions, a public YouTube video under 5 min, a text description, a tech-requirement explanation, category and bonus write-ups.
+    - No repo or license requirement.
+    - Bonuses: Rovo agents (we qualify), MCP (not built), Teamwork Graph (we qualify), Marketplace (published _or submitted_, with a link to the listing or the review ticket). Runs on Atlassian is **not** a 2026 bonus.
+    - One submission can win at most one grand prize and one bonus prize.
+  - Distribution docs confirm D-09: an app submitted to Marketplace can't be shared via install link, so Marketplace needs a second registration.
+  - Wrote docs/SUBMISSION.md (all Devpost fields and bonus write-ups) and docs/MARKETPLACE.md (listing pack and steps). README bonus table updated to the 2026 rules.
+  - **Waiting on the user:**
+    - (6A) enable Sharing in the developer console, then send the install link
+    - choose a site for the clean-install test
+    - decide whether to go for Marketplace (needs a second registration, and publishing the Developer Space, which is irreversible)
+    - decide whether to make the repo public (needed if a public privacy-policy URL is required)
 - 2026-12-18: Main site rohanmoholkar upgraded to v5 with user OK (adds read:jira-user). Both installs Up-to-date. The Rovo agent will not appear there (no Rovo UI on that site); the demo site is the Rovo/demo site.
 
 ## Next

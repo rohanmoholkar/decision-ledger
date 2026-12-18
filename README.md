@@ -34,15 +34,16 @@ Decision Ledger is an Atlassian Forge app for Jira (Codegeist 2026, _Apps for So
 - **The app is installed in Jira only.** Confluence decisions are captured by pasting them into the Rovo agent in Jira; the agent keeps a link to the page. Forge keeps Jira and Confluence data in separate databases, and Atlassian's docs say an app that runs in both products can only be listed on the Marketplace as a paid app ([DECISIONS.md D-11](DECISIONS.md)).
 - **Teamwork Graph is in Preview.** Related-work queries currently return nothing on our test sites, and recent work shows only recently active items. The app says so rather than guessing.
 
-## Codegeist bonus checklist
+## Codegeist 2026 bonus checklist
 
-| Bonus             | Status                                       | Evidence                                                                                                                         |
-| ----------------- | -------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| Rovo agent        | ✅ Built and verified on a Rovo-enabled site | `rovo:agent` with 6 actions (5 read, 1 create) and 2 reusable `rovo:skill`s; [screenshot](docs/evidence/rovo-open-conflicts.png) |
-| Teamwork Graph    | ✅ Reads (curated queries, as the user)      | Impact view: teams by space, recent work by space; [screenshot](docs/evidence/decision-impact-twg.png)                           |
-| Runs on Atlassian | ✅ Eligible on every deploy                  | `forge deploy` output; no `permissions.external`, bundled icons                                                                  |
-| Marketplace       | ⏳ Not yet listed                            | Listing is done by the author at submission time                                                                                 |
-| MCP               | ❌ Not built                                 | —                                                                                                                                |
+| Bonus (2026 rules)                   | Status                                       | Evidence                                                                                                                                    |
+| ------------------------------------ | -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| Best Agents (Rovo)                   | ✅ Built and verified on a Rovo-enabled site | `rovo:agent` with 6 actions (5 read, 1 create) and 2 reusable `rovo:skill`s; [screenshot](docs/evidence/walkthrough/10-rovo-plan-check.png) |
+| Teamwork Graph integration           | ✅ Reads, using curated queries as the user  | Impact view: teams by space, recent work by space; [screenshot](docs/evidence/decision-impact-twg.png)                                      |
+| Marketplace (published or submitted) | ⏳ Not yet submitted                         | See [docs/MARKETPLACE.md](docs/MARKETPLACE.md)                                                                                              |
+| Atlassian MCP                        | ❌ Not built                                 | —                                                                                                                                           |
+
+Also: no egress, and every deploy reports _eligible for Runs on Atlassian_ (not a 2026 bonus category).
 
 ## Install
 

@@ -1,6 +1,6 @@
 # Judge walkthrough (about 10 minutes)
 
-> Status: written 2026-12-18 and checked step by step on the development install. It will be re-run from a clean production install before submission. Any differences will be fixed here.
+> Status: written 2026-12-18 and checked step by step on the development install (see `docs/evidence/walkthrough/`). Production is deployed; this will be re-run from a clean production install via the installation link before submission.
 
 ## What you need
 
