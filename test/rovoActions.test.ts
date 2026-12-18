@@ -13,10 +13,15 @@ const shared: { store: unknown } = vi.hoisted(() => ({ store: undefined }));
 vi.mock('@forge/api', () => ({
   default: {
     asUser: () => ({
-      requestJira: () =>
+      requestJira: (path: string) =>
         Promise.resolve({
           ok: true,
-          json: () => Promise.resolve({ accountId: 'alice', displayName: 'Alice Approver' }),
+          json: () =>
+            Promise.resolve(
+              path.includes('serverInfo')
+                ? { baseUrl: 'https://acme.atlassian.net' }
+                : { accountId: 'alice', displayName: 'Alice Approver' },
+            ),
         }),
     }),
   },
@@ -140,6 +145,21 @@ describe('search-decisions and explain-decision', () => {
     expect(r.decision.deciders).toEqual(['Alice Approver']);
     expect(r.decision.approvedBy).toBe('Alice Approver');
     expect(JSON.stringify(r)).not.toContain('"alice"');
+  });
+
+  it('returns absolute source links built from the site URL Jira reports', async () => {
+    await seed(decision({ sourceUrl: '/browse/PLAT-1?focusedCommentId=84900' }));
+    const r = (await actions.explainDecision({ decision: 'PayGate' })) as {
+      decision: Record<string, unknown>;
+    };
+    expect(r.decision.sourceLink).toBe('https://acme.atlassian.net/browse/PLAT-1?focusedCommentId=84900');
+  });
+
+  it('keeps the relative link when the site URL is unknown, and null when there is none', () => {
+    expect(actions.absoluteLink('/wiki/pages/viewpage.action?pageId=1', undefined)).toBe(
+      '/wiki/pages/viewpage.action?pageId=1',
+    );
+    expect(actions.absoluteLink('', 'https://acme.atlassian.net')).toBeNull();
   });
 
   it('rejects malformed input instead of guessing', async () => {

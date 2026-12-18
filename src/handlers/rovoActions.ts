@@ -141,7 +141,42 @@ async function names(ids: string[]): Promise<Record<string, string>> {
   return out;
 }
 
-function summary(d: Decision, who: Record<string, string>) {
+const serverInfoSchema = z.object({ baseUrl: z.string() }).loose();
+
+/** The site's own base URL, from Jira (as the user), so links in Rovo answers are absolute. */
+async function siteBase(): Promise<string | undefined> {
+  try {
+    const res = await api
+      .asUser()
+      .requestJira(route`/rest/api/3/serverInfo`, { headers: { Accept: 'application/json' } });
+    if (!res.ok) return undefined;
+    const parsed = serverInfoSchema.safeParse(await res.json());
+    if (!parsed.success) return undefined;
+    const u = new URL(parsed.data.baseUrl);
+    return u.protocol === 'https:' ? u.origin : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Stored links are same-site paths built by the app; make them absolute when the site URL is known. */
+export function absoluteLink(path: string, base: string | undefined): string | null {
+  if (path === '') return null;
+  return base !== undefined && path.startsWith('/') ? `${base}${path}` : path;
+}
+
+interface People {
+  names: Record<string, string>;
+  base: string | undefined;
+}
+
+async function lookup(ids: string[]): Promise<People> {
+  const [displayNames, base] = await Promise.all([names(ids), siteBase()]);
+  return { names: displayNames, base };
+}
+
+function summary(d: Decision, people: People) {
+  const who = people.names;
   return {
     id: d.id,
     title: d.title,
@@ -152,7 +187,7 @@ function summary(d: Decision, who: Record<string, string>) {
     deciders: d.deciders.map((a) => who[a] ?? 'a teammate'),
     approvedBy: d.approvedBy ? (who[d.approvedBy] ?? 'a teammate') : null,
     approvedOn: d.approvedAt?.slice(0, 10) ?? null,
-    sourceLink: d.sourceUrl !== '' ? d.sourceUrl : null,
+    sourceLink: absoluteLink(d.sourceUrl, people.base),
     contradictionPhrases: d.rules.contradictionPhrases,
   };
 }
@@ -194,7 +229,7 @@ export const searchDecisions = (payload: unknown) =>
         .map((x) => x.d);
     }
     const top = list.slice(0, MAX_RESULTS);
-    const who = await names(top.flatMap((d) => [...d.deciders, ...(d.approvedBy ? [d.approvedBy] : [])]));
+    const who = await lookup(top.flatMap((d) => [...d.deciders, ...(d.approvedBy ? [d.approvedBy] : [])]));
     return { count: list.length, decisions: top.map((d) => summary(d, who)) };
   });
 
@@ -211,7 +246,7 @@ export const explainDecision = (payload: unknown) =>
         .filter((x) => x.s > 0)
         .sort((a, b) => b.s - a.s)[0]?.d;
     if (!best) return { found: false, message: 'No approved decision you can see matches that.' };
-    const who = await names([...best.deciders, ...(best.approvedBy ? [best.approvedBy] : [])]);
+    const who = await lookup([...best.deciders, ...(best.approvedBy ? [best.approvedBy] : [])]);
     return { found: true, decision: summary(best, who) };
   });
 
@@ -230,7 +265,7 @@ export const checkText = (payload: unknown) =>
     const results = candidates
       .map((d) => ({ d, m: matchText(input.text, compileRules(d.rules)) }))
       .filter((x) => x.m.result !== 'NO_CONFLICT');
-    const who = await names(results.flatMap((x) => x.d.deciders));
+    const who = await lookup(results.flatMap((x) => x.d.deciders));
     return {
       method: 'Deterministic phrase matching. It misses paraphrases; a person decides what to do.',
       checkedDecisions: candidates.length,
@@ -273,7 +308,7 @@ export const decisionsAffectingIssue = (payload: unknown) =>
       }
     }
     const inScope = (await visibleApproved()).filter((d) => isInScope(d.scope, root));
-    const who = await names([...decisions.values(), ...inScope].flatMap((d) => d.deciders));
+    const who = await lookup([...decisions.values(), ...inScope].flatMap((d) => d.deciders));
     return {
       issue: root.key,
       childIssuesChecked: children.items.length,
