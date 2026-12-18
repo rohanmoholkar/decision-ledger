@@ -91,7 +91,7 @@ P0, P1 (Rovo: 6 actions, 2 skills), TWG impact view and Confluence capture via R
   - The install link is kept out of the repo; it goes only into Devpost.
 - 2026-12-18: Main site rohanmoholkar upgraded to v5 with user OK (adds read:jira-user). Both installs Up-to-date. The Rovo agent will not appear there (no Rovo UI on that site); the demo site is the Rovo/demo site.
 
-- 2026-12-19: Sidebar status on every work item (`jira:issueContext` with dynamic properties: "1 possible conflict" / "No conflicts"), so conflicts are visible without adding the panel. Connected work now shows the epic and the other work under it (`jiraWorkItemHierarchy`), marked "Also conflicts" when flagged. 156 tests. Deployed to development (5.13, demo site); production deploy pending approval. Demo video re-recorded for scenes 4 to 7.
+- 2026-12-19: Sidebar status on every work item (`jira:issueContext` with dynamic properties: "1 possible conflict" / "No conflicts"), so conflicts are visible without adding the panel. Connected work now shows the epic and the other work under it (`jiraWorkItemHierarchy`), marked "Also conflicts" when flagged. 156 tests. Deployed to development (5.13, demo site) and production (2.1.0, install link; existing installs upgraded automatically). Demo video re-recorded for scenes 4 to 7.
 
 ## Next
 
