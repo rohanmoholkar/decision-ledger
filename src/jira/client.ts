@@ -41,6 +41,22 @@ export async function getIssue(who: Actor, idOrKey: string): Promise<WorkItem | 
   return toWorkItem(jiraIssueSchema.parse(await res.json()));
 }
 
+const projectSchema = z.object({ id: z.string(), key: z.string(), name: z.string() }).loose();
+
+/** A project the caller can browse, or undefined (404/403/401 mean "not visible"). */
+export async function getProject(
+  who: Actor,
+  key: string,
+): Promise<{ id: string; key: string; name: string } | undefined> {
+  const res = await requester(who).requestJira(route`/rest/api/3/project/${key}`, {
+    headers: { Accept: 'application/json' },
+  });
+  if (res.status === 403 || res.status === 404 || res.status === 401) return undefined;
+  if (!res.ok) throw new JiraHttpError(res.status);
+  const p = projectSchema.parse(await res.json());
+  return { id: p.id, key: p.key, name: p.name };
+}
+
 export async function getCommentText(
   who: Actor,
   issueId: string,

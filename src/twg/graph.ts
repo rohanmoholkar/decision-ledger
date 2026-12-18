@@ -89,6 +89,33 @@ export async function relatedWorkItems(cloudId: string, issueId: string): Promis
   };
 }
 
+/** Most recently updated work items in a Jira space (project) that the user can see. */
+export async function spaceWorkItems(
+  cloudId: string,
+  projectId: string,
+  first = MAX_ROWS,
+): Promise<Probe<RelatedWorkItem[]>> {
+  const n = Math.min(Math.max(Math.trunc(first), 1), 25); // curated queries cap `first` at 25
+  const r = await query(
+    `query decisionLedger_spaceWork($spaceAri: ID!) {
+      jiraSpaceWorkItems(spaceAri: $spaceAri, first: ${n}) {
+        edges { node { __typename ... on JiraWorkItem { id key summary webUrl } } }
+      }
+    }`,
+    { spaceAri: projectAri(cloudId, projectId) },
+  );
+  if (!r.ok) return r;
+  const parsed = edges(workItemNode).safeParse(r.data.jiraSpaceWorkItems ?? { edges: [] });
+  if (!parsed.success) return { ok: false, reason: 'Unexpected space work items shape' };
+  return {
+    ok: true,
+    data: parsed.data.edges
+      .map((e) => e.node)
+      .filter((n): n is z.infer<typeof workItemNode> => n !== null && typeof n.key === 'string')
+      .map((n) => ({ key: n.key ?? '', summary: n.summary ?? '', url: n.webUrl ?? null })),
+  };
+}
+
 /** Teams linked to a Jira space (project): "who is affected" by decisions scoped to it. */
 export async function teamsForProject(cloudId: string, projectId: string): Promise<Probe<GraphTeam[]>> {
   const r = await query(

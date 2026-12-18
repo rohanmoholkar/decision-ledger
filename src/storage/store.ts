@@ -66,4 +66,6 @@ export interface Store {
   countOpenFlagsByDecision(): Promise<Record<string, number>>;
   /** Unresolved flags (open or acknowledged) across all items, most recently updated first. */
   listUnresolvedFlags(limit: number): Promise<StoredFlag[]>;
+  /** Flags raised by one decision that are not cleared, most recently updated first. */
+  listFlagsForDecision(decisionId: string, limit: number): Promise<StoredFlag[]>;
 }

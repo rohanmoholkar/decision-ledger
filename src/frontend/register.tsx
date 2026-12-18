@@ -9,6 +9,7 @@ import ForgeReconciler, {
   HelperMessage,
   Inline,
   Label,
+  Link,
   Lozenge,
   Modal,
   ModalBody,
@@ -41,6 +42,7 @@ import {
   STATUS_LABEL,
 } from './format';
 import type { Decision, MatchOutcome } from '../domain/types';
+import type { DecisionImpact } from '../services/impact';
 
 type Row = Decision & { openFlags: number };
 type Project = { key: string; name: string };
@@ -117,6 +119,104 @@ function Field(props: { id: string; label: string; help?: string; children: Reac
       {props.children}
       {props.help !== undefined && <HelperMessage>{props.help}</HelperMessage>}
     </Stack>
+  );
+}
+
+const IMPACT_ORDER = ['open', 'acknowledged', 'overridden', 'false_positive'] as const;
+
+/** Where an approved decision is being felt: our flags, plus teams and recent work from Teamwork Graph. */
+function ImpactSection({ id }: { id: string }) {
+  const [impact, setImpact] = useState<DecisionImpact | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    void call<DecisionImpact>('getDecisionImpact', { id }).then((r) => {
+      if (!active) return;
+      if (r.ok) setImpact(r.data);
+      else setError(r.error.message);
+    });
+    return () => {
+      active = false;
+    };
+  }, [id]);
+
+  if (error !== null) return <Text>Impact unavailable: {error}</Text>;
+  if (impact === null) return <Spinner size="small" label="Loading impact" />;
+  const total = IMPACT_ORDER.reduce((n, s) => n + impact.counts[s], 0);
+
+  return (
+    <Box xcss={panel}>
+      <Stack space="space.150">
+        <Heading size="xsmall">Impact</Heading>
+        <Inline space="space.100" alignBlock="center" shouldWrap>
+          <Text>
+            {total === 0
+              ? 'No work you can see has been flagged.'
+              : `Flagged work you can see: ${String(total)}`}
+          </Text>
+          {IMPACT_ORDER.filter((s) => impact.counts[s] > 0).map((s) => (
+            <Lozenge key={s} appearance={STATUS_LABEL[s]?.appearance ?? 'default'}>
+              {`${STATUS_LABEL[s]?.text ?? s} ${String(impact.counts[s])}`}
+            </Lozenge>
+          ))}
+        </Inline>
+        {impact.work.map((w) => (
+          <Inline key={w.key} space="space.100" alignBlock="center" shouldWrap>
+            <Link href={`/browse/${w.key}`}>{w.key}</Link>
+            <Text>{w.summary}</Text>
+            <Lozenge appearance={STATUS_LABEL[w.status]?.appearance ?? 'default'}>
+              {STATUS_LABEL[w.status]?.text ?? w.status}
+            </Lozenge>
+          </Inline>
+        ))}
+        {impact.truncated && <Text>Showing the most recently flagged work only.</Text>}
+
+        <Heading size="xsmall">Teams and recent work in scope (Teamwork Graph)</Heading>
+        {impact.allProjects && <Text>This decision applies to every project, so no per-project view.</Text>}
+        {impact.spaces.length === 0 && !impact.allProjects && (
+          <Text>No projects in this decision&apos;s scope that you can see.</Text>
+        )}
+        {impact.spaces.map((sp) => (
+          <Stack key={sp.projectKey} space="space.050">
+            <Text as="strong">
+              {sp.projectName} ({sp.projectKey})
+            </Text>
+            <Text>
+              {sp.teams.ok
+                ? sp.teams.data.length > 0
+                  ? `Teams: ${sp.teams.data.map((t) => t.name).join(', ')}`
+                  : 'Teams: none linked to this project in the graph'
+                : `Teams: unavailable (${sp.teams.reason})`}
+            </Text>
+            {sp.recent.ok ? (
+              sp.recent.data.length > 0 ? (
+                <Stack space="space.025">
+                  <Text>Most recently updated work:</Text>
+                  {sp.recent.data.map((w) => (
+                    <Inline key={w.key} space="space.100" alignBlock="center" shouldWrap>
+                      {w.url !== null ? <Link href={w.url}>{w.key}</Link> : <Text>{w.key}</Text>}
+                      <Text>{w.summary}</Text>
+                      {w.flag !== null ? (
+                        <Lozenge appearance={STATUS_LABEL[w.flag]?.appearance ?? 'default'}>
+                          {STATUS_LABEL[w.flag]?.text ?? w.flag}
+                        </Lozenge>
+                      ) : (
+                        <Lozenge appearance="success">No flag</Lozenge>
+                      )}
+                    </Inline>
+                  ))}
+                </Stack>
+              ) : (
+                <Text>No recent work found in the graph.</Text>
+              )
+            ) : (
+              <Text>Recent work: unavailable ({sp.recent.reason})</Text>
+            )}
+          </Stack>
+        ))}
+      </Stack>
+    </Box>
   );
 }
 
@@ -262,6 +362,7 @@ function Editor({ id, projects, onDone }: { id: string | null; projects: Project
           </Text>
         </SectionMessage>
       )}
+      {decision?.status === 'approved' && <ImpactSection key={decision.revision} id={decision.id} />}
 
       <Field id="title" label="Title">
         <Textfield

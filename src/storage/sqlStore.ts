@@ -378,4 +378,12 @@ export class SqlStore implements Store {
     );
     return r.map(toFlag);
   }
+
+  async listFlagsForDecision(decisionId: string, limit: number): Promise<StoredFlag[]> {
+    const r = await rows(
+      `SELECT * FROM flags WHERE decision_id = ? AND status <> 'cleared' ORDER BY updated_at DESC LIMIT ${safeLimit(limit, 200)}`,
+      decisionId,
+    );
+    return r.map(toFlag);
+  }
 }

@@ -12,9 +12,18 @@ import {
   revokeSchema,
 } from '../domain/schemas';
 import type { Decision } from '../domain/types';
+import { getIssue, getProject } from '../jira/client';
 import { canApproveForProjects, canBrowseProject } from '../jira/permissions';
 import { approveDecision, createDraft, editDecision, revokeDecision } from '../services/decisions';
 import { realDeps, UserError } from '../services/deps';
+import {
+  annotateRecent,
+  countByStatus,
+  visibleWork,
+  type DecisionImpact,
+  type ImpactSpace,
+} from '../services/impact';
+import { spaceWorkItems, teamsForProject } from '../twg/graph';
 import { SqlStore } from '../storage/sqlStore';
 import { enqueueBackfill } from './queues';
 import { parseContext, safely } from './common';
@@ -148,6 +157,62 @@ resolver.define('listProjects', ({ context }) =>
       });
     if (!res.ok) return [];
     return projectSearchSchema.parse(await res.json()).values;
+  }),
+);
+
+/** Bounded work per request: flags re-checked as the viewer, and projects looked up in the graph. */
+const IMPACT_SCAN = 30;
+const IMPACT_SPACES = 5;
+const IMPACT_SHOWN = 15;
+
+resolver.define('getDecisionImpact', ({ payload, context }) =>
+  safely(async (): Promise<DecisionImpact> => {
+    const ctx = parseContext(context);
+    const { id } = getDecisionSchema.parse(payload);
+    const d = await store.getDecision(id);
+    if (!d || !(await visibleTo(d, browseChecker()))) throw new UserError('NOT_FOUND', 'Decision not found');
+
+    // Our flags, each issue re-read as the viewer so restricted issues are never listed or counted.
+    const flags = (await store.listFlagsForDecision(id, 100)).filter((f) => f.itemType === 'jira_issue');
+    const scanned = flags.slice(0, IMPACT_SCAN);
+    const issues = await Promise.all(scanned.map((f) => getIssue('user', f.itemId).catch(() => undefined)));
+    const work = visibleWork(scanned, issues);
+
+    // Teamwork Graph, as the viewer (results are permission-filtered by the graph).
+    const cloudId = ctx.cloudId;
+    const unavailable = { ok: false as const, reason: 'Site id not available here' };
+    const keys = d.scope.jiraProjects.filter((k) => k !== '*').slice(0, IMPACT_SPACES);
+    const spaces = await Promise.all(
+      keys.map(async (key): Promise<ImpactSpace | null> => {
+        const project = await getProject('user', key).catch(() => undefined);
+        if (!project) return null;
+        if (cloudId === undefined)
+          return {
+            projectKey: project.key,
+            projectName: project.name,
+            teams: unavailable,
+            recent: unavailable,
+          };
+        const [teams, recent] = await Promise.all([
+          teamsForProject(cloudId, project.id),
+          spaceWorkItems(cloudId, project.id, 10),
+        ]);
+        return {
+          projectKey: project.key,
+          projectName: project.name,
+          teams,
+          recent: recent.ok ? { ok: true, data: annotateRecent(recent.data, flags) } : recent,
+        };
+      }),
+    );
+
+    return {
+      counts: countByStatus(work),
+      work: work.slice(0, IMPACT_SHOWN),
+      truncated: flags.length > IMPACT_SCAN,
+      allProjects: d.scope.jiraProjects.includes('*'),
+      spaces: spaces.filter((s): s is ImpactSpace => s !== null),
+    };
   }),
 );
 

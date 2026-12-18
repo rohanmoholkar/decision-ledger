@@ -105,6 +105,13 @@ export class MemoryStore implements Store {
       .slice(0, limit)
       .map(clone);
   }
+  async listFlagsForDecision(decisionId: string, limit: number) {
+    return [...this.flags.values()]
+      .filter((f) => f.decisionId === decisionId && f.status !== 'cleared')
+      .sort((a, b) => b.updatedAt - a.updatedAt)
+      .slice(0, limit)
+      .map(clone);
+  }
 }
 
 export function testDeps(start = 1_700_000_000_000): Deps {
