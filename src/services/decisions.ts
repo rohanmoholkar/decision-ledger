@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { makeTitle, parseDecisionMarkers } from '../domain/marker';
 import { scopeSchema, type DecisionEdit } from '../domain/schemas';
 import type { Decision } from '../domain/types';
@@ -13,6 +14,93 @@ export interface CommentSource {
   commentId: string;
   text: string;
   authorAccountId: string;
+}
+
+/** Where a Rovo proposal came from. Ids come from Rovo's deterministic context, never from LLM text. */
+export type ProposalSource =
+  | { kind: 'confluence_page'; contentId: string }
+  | { kind: 'jira_issue'; issueKey: string }
+  | { kind: 'chat' };
+
+export interface Proposal {
+  title: string;
+  statement: string;
+  rationale: string;
+  /** Already validated, upper-case, and browsable by the actor (checked by the caller). At least one. */
+  projectKeys: string[];
+  avoidPhrases: string[];
+  source: ProposalSource;
+  actor: string;
+}
+
+export const ROVO_NOTE = 'Transcribed by Rovo. Check it against the source before approving.';
+
+const fingerprint = (text: string) =>
+  createHash('sha256')
+    .update(text.normalize('NFKC').toLowerCase().replace(/\s+/g, ' ').trim())
+    .digest('hex')
+    .slice(0, 16);
+
+/**
+ * Save a Rovo-proposed decision as an inert DRAFT. Rovo proposes; only a person with permission approves.
+ * The same statement proposed twice from the same Confluence page is a no-op (unique source_ref).
+ */
+export async function proposeDraft(
+  store: Store,
+  deps: Deps,
+  p: Proposal,
+): Promise<{ decision: Decision; duplicate: boolean }> {
+  if (p.projectKeys.length === 0) throw new UserError('INVALID', 'Name at least one Jira project');
+  const id = deps.newId();
+  const src = p.source;
+  const sourceType = src.kind === 'confluence_page' ? 'confluence_page' : 'manual';
+  const sourceRef = src.kind === 'confluence_page' ? `${src.contentId}:${fingerprint(p.statement)}` : id;
+  const sourceUrl =
+    src.kind === 'confluence_page'
+      ? `/wiki/pages/viewpage.action?pageId=${src.contentId}`
+      : src.kind === 'jira_issue'
+        ? `/browse/${src.issueKey}`
+        : '';
+  const excerpt = [`Decision: ${p.statement}`, p.rationale ? `Why: ${p.rationale}` : '', ROVO_NOTE]
+    .filter(Boolean)
+    .join('\n');
+  const d: Decision = {
+    id,
+    revision: 0,
+    title: (p.title || makeTitle(p.statement)).slice(0, 200),
+    statement: p.statement,
+    rationale: p.rationale,
+    status: 'draft',
+    scope: { jiraProjects: p.projectKeys, labels: [], components: [], confluenceSpaces: [] },
+    rules: { ...EMPTY_RULES, contradictionPhrases: p.avoidPhrases },
+    deciders: [],
+    sourceType,
+    sourceRef,
+    sourceUrl,
+    sourceExcerpt: excerpt.slice(0, 1000),
+    supersedesId: null,
+    createdBy: p.actor,
+    approvedBy: null,
+    approvedAt: null,
+    updatedAt: new Date(deps.now()).toISOString(),
+  };
+  if (!(await store.insertDecision(d))) {
+    const existing = (await store.listDecisions('all', 500)).find(
+      (x) => x.sourceType === sourceType && x.sourceRef === sourceRef,
+    );
+    if (existing) return { decision: existing, duplicate: true };
+    throw new UserError('CONFLICT', 'This decision was already proposed');
+  }
+  await store.insertAudit({
+    id: deps.newId(),
+    decisionId: id,
+    revision: 0,
+    action: 'create',
+    actorAccountId: p.actor,
+    note: `Proposed with Rovo (${src.kind === 'confluence_page' ? `Confluence page ${src.contentId}` : src.kind === 'jira_issue' ? src.issueKey : 'chat'})`,
+    createdAt: deps.now(),
+  });
+  return { decision: d, duplicate: false };
 }
 
 /** Create inert drafts from "Decision:" markers in a Jira comment. Re-delivery is a no-op (unique source_ref). */

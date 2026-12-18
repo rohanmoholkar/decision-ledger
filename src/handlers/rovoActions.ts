@@ -11,6 +11,8 @@ import { isInScope } from '../domain/scope';
 import type { Decision } from '../domain/types';
 import { getIssue, searchIssuesPage } from '../jira/client';
 import { canBrowseProject } from '../jira/permissions';
+import { proposeDraft, type ProposalSource } from '../services/decisions';
+import { realDeps, UserError } from '../services/deps';
 import { SqlStore } from '../storage/sqlStore';
 
 const store = new SqlStore();
@@ -27,6 +29,10 @@ const actionContext = z
   .object({
     jira: z
       .object({ issueKey: z.unknown().optional(), projectKey: z.unknown().optional() })
+      .loose()
+      .optional(),
+    confluence: z
+      .object({ contentId: z.unknown().optional(), spaceKey: z.unknown().optional() })
       .loose()
       .optional(),
   })
@@ -46,6 +52,24 @@ const checkInput = z.object({
 });
 const affectingInput = z.object({ issueKey: optionalText(20), context: actionContext });
 const openInput = z.object({ projectKey: optionalText(10), context: actionContext });
+const proposeInput = z.object({
+  title: optionalText(80),
+  decision: z.string().trim().min(5).max(500),
+  why: optionalText(1000),
+  projectKeys: optionalText(120),
+  avoidPhrases: optionalText(2000),
+  context: actionContext,
+});
+/** Second argument of an action function; only the caller's identity is read from it. */
+const invocationContext = z
+  .object({
+    principal: z
+      .object({ accountId: z.string().min(1).max(128) })
+      .loose()
+      .optional(),
+    accountId: z.string().min(1).max(128).optional(),
+  })
+  .loose();
 
 /** Plain-language labels, so the agent never has to translate internal enum values. */
 const RESULT_TEXT: Record<string, string> = {
@@ -309,4 +333,94 @@ export const listOpenConflicts = (payload: unknown) =>
           ? 'Showing the most recent conflicts only. The Decision Ledger app and issue panels show the rest.'
           : null,
     };
+  });
+
+const projectKeyRe = /^[A-Z][A-Z0-9_]{1,9}$/;
+const MAX_PROPOSAL_PROJECTS = 10;
+const MAX_PROPOSAL_PHRASES = 20;
+
+/** Comma/semicolon/newline separated list, trimmed, de-duplicated, capped. */
+const splitInput = (raw: string | undefined, max: number, maxLen: number) =>
+  [
+    ...new Set(
+      (raw ?? '')
+        .split(/[,;\n]/)
+        .map((x) => x.trim())
+        .filter((x) => x !== '' && x.length <= maxLen),
+    ),
+  ].slice(0, max);
+
+/**
+ * propose-decision (CREATE): save a decision the user confirmed in chat as an inert DRAFT.
+ * Rovo proposes; nothing is enforced until a person with the approve permission approves it in the app.
+ * Every input comes from the LLM: it is validated, and access is checked as the calling user.
+ */
+export const proposeDecision = (payload: unknown, context?: unknown) =>
+  guarded(async () => {
+    const input = proposeInput.parse(payload);
+    const ctx = invocationContext.safeParse(context ?? {});
+    const actor = ctx.success ? (ctx.data.principal?.accountId ?? ctx.data.accountId) : undefined;
+    if (actor === undefined) return { error: 'Could not identify who is asking, so nothing was saved.' };
+
+    const named = splitInput(input.projectKeys?.toUpperCase(), MAX_PROPOSAL_PROJECTS, 10);
+    const bad = named.filter((k) => !projectKeyRe.test(k));
+    if (bad.length > 0)
+      return { error: `These are not Jira project keys: ${bad.join(', ')}. Nothing was saved.` };
+    const projects =
+      named.length > 0 ? named : [contextProjectKey(input.context)].filter((k) => k !== undefined);
+    if (projects.length === 0)
+      return {
+        needsInput: 'Which Jira project keys does this decision apply to? Nothing was saved yet.',
+      };
+    for (const k of projects) {
+      if (!(await canBrowseProject(k)))
+        return {
+          error: `You don't have access to Jira project ${k}, or it doesn't exist. Nothing was saved.`,
+        };
+    }
+
+    const cf = input.context?.confluence;
+    const contentId =
+      typeof cf?.contentId === 'string' || typeof cf?.contentId === 'number' ? String(cf.contentId) : '';
+    const issueKey = contextIssueKey(input.context);
+    const source: ProposalSource = /^\d{1,20}$/.test(contentId)
+      ? { kind: 'confluence_page', contentId }
+      : issueKey !== undefined
+        ? { kind: 'jira_issue', issueKey }
+        : { kind: 'chat' };
+
+    try {
+      const { decision, duplicate } = await proposeDraft(store, realDeps, {
+        title: input.title ?? '',
+        statement: input.decision,
+        rationale: input.why ?? '',
+        projectKeys: projects,
+        avoidPhrases: splitInput(input.avoidPhrases, MAX_PROPOSAL_PHRASES, 200),
+        source,
+        actor,
+      });
+      return {
+        saved: !duplicate,
+        alreadyProposed: duplicate,
+        draft: {
+          title: decision.title,
+          decision: decision.statement,
+          why: decision.rationale,
+          projects: decision.scope.jiraProjects,
+          avoidPhrases: decision.rules.contradictionPhrases,
+          source:
+            source.kind === 'confluence_page'
+              ? 'this Confluence page'
+              : source.kind === 'jira_issue'
+                ? source.issueKey
+                : 'chat',
+        },
+        status:
+          'Draft. It does nothing until a person with the "Approve decisions" permission reviews and approves it.',
+        nextStep: 'Open Jira, then Apps, then Decision Ledger, and review it on the Drafts tab.',
+      };
+    } catch (e) {
+      if (e instanceof UserError) return { error: e.message };
+      throw e;
+    }
   });

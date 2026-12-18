@@ -9,4 +9,5 @@ export {
   checkText,
   decisionsAffectingIssue,
   listOpenConflicts,
+  proposeDecision,
 } from './handlers/rovoActions';

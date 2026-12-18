@@ -63,12 +63,14 @@ modules:
         - What decisions affect this issue?
         - Does this plan contradict anything we decided?
         - Why did we make the decisions in this project?
+        - Capture the decisions on this page as drafts
       actions:
         - search-decisions
         - explain-decision
         - check-text-against-decisions
         - decisions-affecting-issue
         - list-open-conflicts
+        - propose-decision
       skills:
         - decision-check
   rovo:skill:
@@ -137,6 +139,37 @@ modules:
           type: string
           required: false
           description: The Jira issue key, for example PROJ-123. Leave empty to use the issue being viewed.
+    - key: propose-decision
+      name: Propose a decision draft
+      function: action-propose
+      actionVerb: CREATE
+      description: Save one decision the user confirmed in chat (for example from the Confluence page being viewed) as an inert draft. Only call after the user says yes to the exact text. Drafts do nothing until a person with permission approves them.
+      inputs:
+        title:
+          title: Title
+          type: string
+          required: false
+          description: Short title, at most 80 characters
+        decision:
+          title: Decision
+          type: string
+          required: true
+          description: What was decided, copied from the source as closely as possible
+        why:
+          title: Why
+          type: string
+          required: false
+          description: The reason given in the source. Leave empty if the source gives none; never invent one.
+        projectKeys:
+          title: Jira project keys
+          type: string
+          required: false
+          description: Comma-separated Jira project keys the decision applies to, as the user named them, for example PROJ, APP. Leave empty only when viewing a Jira issue.
+        avoidPhrases:
+          title: Phrases that would contradict it
+          type: string
+          required: false
+          description: Comma-separated short phrases that would contradict the decision if they appeared in new work, for example "stripe sdk, call stripe". Only include phrases the user agreed to.
     - key: list-open-conflicts
       name: List open conflicts
       function: action-open
@@ -159,6 +192,8 @@ modules:
       handler: index.decisionsAffectingIssue
     - key: action-open
       handler: index.listOpenConflicts
+    - key: action-propose
+      handler: index.proposeDecision
     - key: register-resolver
       handler: index.registerResolver
     - key: panel-resolver

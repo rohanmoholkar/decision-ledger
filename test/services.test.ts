@@ -4,6 +4,8 @@ import { evaluateAndRecord } from '../src/services/evaluation';
 import {
   approveDecision,
   captureFromJiraComment,
+  proposeDraft,
+  ROVO_NOTE,
   createDraft,
   editDecision,
   revokeDecision,
@@ -294,5 +296,69 @@ describe('resolving flags', () => {
     await expect(
       resolveFlag(store, deps, { ...base, decisionId: d.id, action: 'override', reason: 'xxxxx' }, BOB),
     ).rejects.toThrow(/can't/);
+  });
+});
+
+describe('Rovo proposals', () => {
+  const base = {
+    title: 'PayGate only',
+    statement: 'All card payments go through PayGate.',
+    rationale: 'One PCI scope.',
+    projectKeys: ['PORT'],
+    avoidPhrases: ['stripe sdk'],
+    actor: ALICE,
+  };
+
+  it('saves an inert draft with a link built from the page id, and flags nothing', async () => {
+    const { decision, duplicate } = await proposeDraft(store, deps, {
+      ...base,
+      source: { kind: 'confluence_page', contentId: '98765' },
+    });
+    expect(duplicate).toBe(false);
+    expect(decision.status).toBe('draft');
+    expect(decision.sourceType).toBe('confluence_page');
+    expect(decision.sourceUrl).toBe('/wiki/pages/viewpage.action?pageId=98765');
+    expect(decision.sourceExcerpt).toContain(ROVO_NOTE);
+    expect(decision.deciders).toEqual([]);
+    expect(decision.createdBy).toBe(ALICE);
+    expect(await store.listApproved()).toHaveLength(0);
+    const r = await evaluateAndRecord(store, deps, issue('we will call the stripe sdk'));
+    expect(r.flagsChanged).toBe(0);
+  });
+
+  it('is idempotent per page and statement (whitespace and case do not matter)', async () => {
+    const src = { kind: 'confluence_page' as const, contentId: '1' };
+    const a = await proposeDraft(store, deps, { ...base, source: src });
+    const b = await proposeDraft(store, deps, {
+      ...base,
+      statement: '  all card payments   go through PAYGATE. ',
+      source: src,
+    });
+    expect(b.duplicate).toBe(true);
+    expect(b.decision.id).toBe(a.decision.id);
+    const other = await proposeDraft(store, deps, {
+      ...base,
+      source: { kind: 'confluence_page', contentId: '2' },
+    });
+    expect(other.duplicate).toBe(false);
+  });
+
+  it('refuses a proposal with no project, and links Jira-context proposals to the issue', async () => {
+    await expect(
+      proposeDraft(store, deps, { ...base, projectKeys: [], source: { kind: 'chat' } }),
+    ).rejects.toBeInstanceOf(UserError);
+    const { decision } = await proposeDraft(store, deps, {
+      ...base,
+      source: { kind: 'jira_issue', issueKey: 'PORT-7' },
+    });
+    expect(decision.sourceType).toBe('manual');
+    expect(decision.sourceUrl).toBe('/browse/PORT-7');
+  });
+
+  it('needs human approval with rules before it enforces anything', async () => {
+    const { decision } = await proposeDraft(store, deps, { ...base, source: { kind: 'chat' } });
+    await approveDecision(store, deps, decision.id, 0, BOB);
+    const r = await evaluateAndRecord(store, deps, issue('we will call the stripe sdk'));
+    expect(r.flagsChanged).toBe(1);
   });
 });
