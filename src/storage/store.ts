@@ -68,4 +68,8 @@ export interface Store {
   listUnresolvedFlags(limit: number): Promise<StoredFlag[]>;
   /** Flags raised by one decision that are not cleared, most recently updated first. */
   listFlagsForDecision(decisionId: string, limit: number): Promise<StoredFlag[]>;
+  /** Every stored account id occurrence with the time it was stored (personal data reporting). */
+  listStoredAccounts(limit: number): Promise<{ accountId: string; since: number }[]>;
+  /** Replace an account id everywhere it is stored (closed account). Returns the number of rows changed. */
+  eraseAccount(accountId: string, replacement: string): Promise<number>;
 }

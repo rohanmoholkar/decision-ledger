@@ -11,3 +11,4 @@ export {
   listOpenConflicts,
   proposeDecision,
 } from './handlers/rovoActions';
+export { reportPersonalData } from './handlers/privacy';

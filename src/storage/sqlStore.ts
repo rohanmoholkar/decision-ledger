@@ -386,4 +386,58 @@ export class SqlStore implements Store {
     );
     return r.map(toFlag);
   }
+
+  async listStoredAccounts(limit: number): Promise<{ accountId: string; since: number }[]> {
+    const capped = safeLimit(limit, 5000);
+    const direct = await rows<{ account_id: unknown; since: unknown }>(
+      `SELECT account_id, MIN(t) AS since FROM (
+         SELECT created_by AS account_id, created_at AS t FROM decisions
+         UNION ALL SELECT approved_by, updated_at FROM decisions WHERE approved_by IS NOT NULL
+         UNION ALL SELECT actor_account_id, created_at FROM resolutions
+         UNION ALL SELECT actor_account_id, created_at FROM decision_audit
+       ) a GROUP BY account_id LIMIT ${capped}`,
+    );
+    const deciders = await rows<{ deciders_json: unknown; created_at: unknown }>(
+      `SELECT deciders_json, created_at FROM decisions WHERE deciders_json <> '[]' LIMIT ${capped}`,
+    );
+    const out: { accountId: string; since: number }[] = [];
+    for (const r of direct) {
+      if (typeof r.account_id === 'string') out.push({ accountId: r.account_id, since: Number(r.since) });
+    }
+    for (const r of deciders) {
+      const parsed = json(z.array(z.string())).safeParse(r.deciders_json);
+      if (parsed.success)
+        for (const a of parsed.data) out.push({ accountId: a, since: Number(r.created_at) });
+    }
+    return out;
+  }
+
+  async eraseAccount(accountId: string, replacement: string): Promise<number> {
+    // Account ids are [A-Za-z0-9:-] only, so they cannot contain LIKE wildcards; checked again here.
+    if (!/^[A-Za-z0-9:-]{1,128}$/.test(accountId)) return 0;
+    let n = 0;
+    n += await write('UPDATE decisions SET created_by = ? WHERE created_by = ?', replacement, accountId);
+    n += await write('UPDATE decisions SET approved_by = ? WHERE approved_by = ?', replacement, accountId);
+    n += await write(
+      'UPDATE resolutions SET actor_account_id = ? WHERE actor_account_id = ?',
+      replacement,
+      accountId,
+    );
+    n += await write(
+      'UPDATE decision_audit SET actor_account_id = ? WHERE actor_account_id = ?',
+      replacement,
+      accountId,
+    );
+    const withDecider = await rows<{ id: string; deciders_json: unknown }>(
+      'SELECT id, deciders_json FROM decisions WHERE deciders_json LIKE ? LIMIT 500',
+      `%"${accountId}"%`,
+    );
+    for (const r of withDecider) {
+      const parsed = json(z.array(z.string())).safeParse(r.deciders_json);
+      if (!parsed.success) continue;
+      const next = parsed.data.filter((a) => a !== accountId);
+      n += await write('UPDATE decisions SET deciders_json = ? WHERE id = ?', JSON.stringify(next), r.id);
+    }
+    return n;
+  }
 }

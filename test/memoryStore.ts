@@ -105,6 +105,39 @@ export class MemoryStore implements Store {
       .slice(0, limit)
       .map(clone);
   }
+  async listStoredAccounts(limit: number) {
+    const out: { accountId: string; since: number }[] = [];
+    for (const d of this.decisions.values()) {
+      const since = Date.parse(d.updatedAt);
+      out.push({ accountId: d.createdBy, since });
+      if (d.approvedBy) out.push({ accountId: d.approvedBy, since });
+      for (const a of d.deciders) out.push({ accountId: a, since });
+    }
+    for (const r of this.resolutions) out.push({ accountId: r.actorAccountId, since: r.createdAt });
+    for (const a of this.audit) out.push({ accountId: a.actorAccountId, since: a.createdAt });
+    return out.slice(0, limit);
+  }
+  async eraseAccount(accountId: string, replacement: string) {
+    let n = 0;
+    for (const d of this.decisions.values()) {
+      const before = JSON.stringify(d);
+      if (d.createdBy === accountId) d.createdBy = replacement;
+      if (d.approvedBy === accountId) d.approvedBy = replacement;
+      d.deciders = d.deciders.filter((a) => a !== accountId);
+      if (JSON.stringify(d) !== before) n += 1;
+    }
+    for (const r of this.resolutions)
+      if (r.actorAccountId === accountId) {
+        r.actorAccountId = replacement;
+        n += 1;
+      }
+    for (const a of this.audit)
+      if (a.actorAccountId === accountId) {
+        a.actorAccountId = replacement;
+        n += 1;
+      }
+    return n;
+  }
   async listFlagsForDecision(decisionId: string, limit: number) {
     return [...this.flags.values()]
       .filter((f) => f.decisionId === decisionId && f.status !== 'cleared')

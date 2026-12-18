@@ -45,6 +45,9 @@ modules:
     - key: hourly-migrations
       function: enqueue-migrations
       interval: hour
+    - key: weekly-privacy-report
+      function: privacy-report
+      interval: week
   consumer:
     - key: migration-consumer
       queue: schema-migrations
@@ -216,6 +219,9 @@ modules:
       handler: index.onIssueCommented
     - key: enqueue-migrations
       handler: index.enqueueMigrations
+    - key: privacy-report
+      handler: index.reportPersonalData
+      timeoutSeconds: 300
     - key: run-migrations
       handler: index.runMigrationConsumer
       timeoutSeconds: 900
