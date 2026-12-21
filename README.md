@@ -16,7 +16,7 @@
 
 A Jira app for **Codegeist 2026 · Apps for Software Teams**
 
-[How it works](#how-it-works) · [Screenshots](#screenshots) · [Why you can trust it](#why-you-can-trust-it) · [Install](#install) · [Docs](#project-docs)
+[Demo video (3.5 min)](https://youtu.be/9k6ZWwArVk4) · [How it works](#how-it-works) · [Screenshots](#screenshots) · [Why you can trust it](#why-you-can-trust-it) · [Install](#install) · [Docs](#project-docs)
 
 </div>
 

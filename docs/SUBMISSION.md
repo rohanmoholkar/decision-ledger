@@ -22,8 +22,11 @@ Apps for Software Teams
 
 ## Bonus prizes
 
+The Devpost form takes one bonus prize. Submitted to:
+
 - **Best Agents (Rovo / assignable agents).** The app includes a `rovo:agent`, six `action`s, and two reusable `rovo:skill`s.
-- **Best apps with Teamwork Graph integration.** The app reads from the Teamwork Graph API.
+
+It also qualifies for **Best apps with Teamwork Graph integration** (it reads from the Teamwork Graph API); that write-up is kept below.
 
 ## About the project
 
@@ -46,12 +49,11 @@ Decision Ledger is a Forge app for Jira that keeps a register of approved team d
    - Use the form in **Apps → Decision Ledger**.
    - Paste a decision from a Confluence page into the Decision Ledger Rovo agent and confirm.
 2. **Approve.** A person with the custom **"Approve decisions"** project permission (or project admin) reviews the draft. They tune its phrases with a live rule tester and approve it. Approval re-checks existing work in scope.
-3. **Detect.** When an issue is created or edited, a **deterministic matcher** checks it against approved decisions in scope. Every work item shows its status in the sidebar (**1 possible conflict** or **No conflicts**) with no setup. Expanded, or in the issue panel, it shows **Possible conflict** or **Review suggested**, with:
+3. **Detect.** When an issue is created or edited, a **deterministic matcher** checks it against approved decisions in scope. Every work item shows its status in the sidebar (**1 possible conflict** or **No conflicts**) with no setup. Nothing is ever blocked. Expanded, or in the issue panel, it shows **Possible conflict** or **Review suggested**, with:
    - the exact phrase that matched
    - why the decision was made
    - who decided it, who approved it, and when
    - a link to where it was decided
-     Nothing is ever blocked.
 4. **Resolve.** Anyone who can edit the issue can choose one of three actions; each is recorded with who, when and why:
    - Acknowledge it and revise the work.
    - Override it with a reason. This can also propose a new decision that supersedes the old one.
@@ -220,5 +222,5 @@ Honest limits (Preview):
 ## Links
 
 - Installation link: **[installation link]**
-- Demo video (YouTube, public, under 5 minutes): **[video link]**
+- Demo video (YouTube, public, under 5 minutes): https://youtu.be/9k6ZWwArVk4
 - Repository: https://github.com/rohanmoholkar/decision-ledger
