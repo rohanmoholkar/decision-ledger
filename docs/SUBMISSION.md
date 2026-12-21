@@ -30,6 +30,15 @@ It also qualifies for **Best apps with Teamwork Graph integration** (it reads fr
 
 ## About the project
 
+### What makes it different
+
+- **People decide, not a model.** Every captured decision starts as an inert draft. Nothing is enforced until someone with the custom "Approve decisions" permission (or a project admin) approves it.
+- **Explainable, deterministic matching.** A pure TypeScript matcher shows the exact phrase that matched and understands negation ("we must _not_ call Stripe" is only _Review suggested_). Approvers tune the phrases in a live rule tester first. No LLM decides what counts as a conflict.
+- **On every work item, with no setup.** The sidebar shows **1 possible conflict** or **No conflicts** on every issue. Nothing is ever blocked, and every override is recorded with who, when and why.
+- **Context from Teamwork Graph.** The owning team, the epic a work item belongs to, other work under it that also conflicts, and each decision's impact across its projects.
+- **A Rovo agent other agents can build on.** Six actions and two reusable skills; the read-only `decision-check` skill is safe for any agent to call.
+- **Trustworthy by construction.** Permission-checked as the person asking everywhere, including Rovo; zero egress (Runs on Atlassian); 161 tests and a security review.
+
 ### Inspiration
 
 Every software team has a few decisions it has already argued through:
