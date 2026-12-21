@@ -1,6 +1,6 @@
 # Judge walkthrough (about 10 minutes)
 
-> Status: verified 2026-12-18 from a clean **production** install via the installation link on a Jira Free site (rohanmoholkar.atlassian.net): install → register loads → `Decision:` comment becomes a draft → approve → new issue flagged as Possible conflict. The Rovo steps were verified on a Rovo-enabled site (development install).
+> Status: verified 2026-12-18 from a clean **production** install via the installation link on a Jira Free site (rohanmoholkar.atlassian.net): install → register loads → `Decision:` comment becomes a draft → approve → new issue flagged as Possible conflict. The Rovo steps were verified on a Rovo-enabled site (development install). Re-checked 2026-12-22 on production 3.0.0: the sidebar shows **1 possible conflict** and the panel shows the decision.
 
 ## What you need
 
@@ -10,7 +10,7 @@
 
 ## 1. Install (1 minute)
 
-Open the installation link, choose your site, and accept. The app asks for read-only access to Jira work, user names, and Teamwork Graph issues, projects and teams. It never writes to Jira.
+Open the installation link, choose your site, and accept. The app asks for read-only access to Jira work, user names, and Teamwork Graph issues, projects and teams, plus Atlassian's personal data reporting API (it reports which user accounts it stores, as Atlassian's privacy guide requires). It never writes to Jira.
 
 Wait about a minute after installing: the app creates its database tables in the background. If the register shows "Something went wrong" right after install, reload it.
 
