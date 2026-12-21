@@ -71,14 +71,14 @@ The full step-by-step walkthrough is in [`docs/evidence/walkthrough/`](docs/evid
 
 ## Why you can trust it
 
-|                                         |                                                                                                                                                                                                 |
-| --------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 🧭 **Rovo proposes; it never decides**  | A TypeScript matcher with no AI decides what is flagged, and a person approves every decision.                                                                                                  |
-| 🔒 **Permission-aware everywhere**      | Every read checks access as the person asking, and any error means _deny_. Nobody sees decisions, conflicts or excerpts from projects or issues they cannot open, including through Rovo.       |
-| 🙈 **Restricted text stays restricted** | Decisions in role-restricted comments, or on issues with a security level, are never captured.                                                                                                  |
-| 🗂️ **Minimal data**                     | The app stores ids, decision text and short excerpts, never issue or page bodies. Account ids are reported weekly to Atlassian and erased when an account closes ([PRIVACY.md](PRIVACY.md)).    |
-| 🏠 **No egress**                        | Everything runs on Atlassian. Every deploy reports _eligible for Runs on Atlassian_.                                                                                                            |
-| ✅ **Tested**                           | 161 tests, about 97% line coverage of the domain and service code, CI on every push, and a security review with OpenGrep's Forge rules ([report](security-audit-artifacts/SECURITY-REVIEW.md)). |
+|                                      |                                                                                                                                                                                                 |
+| ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Rovo proposes; it never decides**  | A TypeScript matcher with no AI decides what is flagged, and a person approves every decision.                                                                                                  |
+| **Permission-aware everywhere**      | Every read checks access as the person asking, and any error means _deny_. Nobody sees decisions, conflicts or excerpts from projects or issues they cannot open, including through Rovo.       |
+| **Restricted text stays restricted** | Decisions in role-restricted comments, or on issues with a security level, are never captured.                                                                                                  |
+| **Minimal data**                     | The app stores ids, decision text and short excerpts, never issue or page bodies. Account ids are reported weekly to Atlassian and erased when an account closes ([PRIVACY.md](PRIVACY.md)).    |
+| **No egress**                        | Everything runs on Atlassian. Every deploy reports _eligible for Runs on Atlassian_.                                                                                                            |
+| **Tested**                           | 161 tests, about 97% line coverage of the domain and service code, CI on every push, and a security review with OpenGrep's Forge rules ([report](security-audit-artifacts/SECURITY-REVIEW.md)). |
 
 ## Limitations (stated up front)
 
@@ -88,12 +88,12 @@ The full step-by-step walkthrough is in [`docs/evidence/walkthrough/`](docs/evid
 
 ## Codegeist 2026 bonus checklist
 
-| Bonus                      | Status                                       | Evidence                                                                                                                                             |
-| -------------------------- | -------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Best Agents (Rovo)         | ✅ Built and verified on a Rovo-enabled site | `rovo:agent`, 6 actions (5 read, 1 create), 2 reusable `rovo:skill`s                                                                                 |
-| Teamwork Graph integration | ✅ Reads, using curated queries as the user  | `atlassianTeamsBySpace`, `jiraSpaceWorkItems`, `jiraWorkItemHierarchy` (impact view; the epic and other work under it, flagged if it also conflicts) |
-| Marketplace                | ➖ Not entered                               | [Listing pack](docs/MARKETPLACE.md) prepared                                                                                                         |
-| Atlassian MCP              | ❌ Not built                                 | —                                                                                                                                                    |
+| Bonus                      | Status                                    | Evidence                                                                                                                                             |
+| -------------------------- | ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Best Agents (Rovo)         | Built and verified on a Rovo-enabled site | `rovo:agent`, 6 actions (5 read, 1 create), 2 reusable `rovo:skill`s                                                                                 |
+| Teamwork Graph integration | Reads, using curated queries as the user  | `atlassianTeamsBySpace`, `jiraSpaceWorkItems`, `jiraWorkItemHierarchy` (impact view; the epic and other work under it, flagged if it also conflicts) |
+| Marketplace                | Not entered                               | [Listing pack](docs/MARKETPLACE.md) prepared                                                                                                         |
+| Atlassian MCP              | Not built                                 | —                                                                                                                                                    |
 
 ## Install
 

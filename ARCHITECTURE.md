@@ -1,6 +1,6 @@
 # Decision Ledger: Architecture
 
-Status: **as built**, version 5.10 (2026-12-18). Platform facts were checked against developer.atlassian.com on 2026-12-18 and verified on a live site where marked ✅. Design history is in [DECISIONS.md](DECISIONS.md).
+Status: **as built**, version 5.10 (2026-12-18). Platform facts were checked against developer.atlassian.com on 2026-12-18 and verified on a live site where marked "(verified)". Design history is in [DECISIONS.md](DECISIONS.md).
 
 ## 1. What the app does
 
@@ -102,18 +102,18 @@ Any error in a permission call means **deny**. Since v5.6 the HTTP status is log
 
 ## 7. Rovo
 
-| Action                         | Verb   | Does                                                                                              |
-| ------------------------------ | ------ | ------------------------------------------------------------------------------------------------- |
-| `search-decisions`             | GET    | Approved decisions the caller can see, by words and/or project                                    |
-| `explain-decision`             | GET    | What, why, who decided, who approved, when, source link                                           |
-| `check-text-against-decisions` | GET    | Runs the matcher on a plan or draft ticket. Stores nothing                                        |
-| `decisions-affecting-issue`    | GET    | Flags on an issue and its child issues (JQL `parent =`, as the user)                              |
-| `list-open-conflicts`          | GET    | Unresolved flags on issues the caller can open, grouped by decision                               |
-| `propose-decision`             | CREATE | Saves a decision the user confirmed as an inert draft. Rovo shows its own "Please review" card ✅ |
+| Action                         | Verb   | Does                                                                                                      |
+| ------------------------------ | ------ | --------------------------------------------------------------------------------------------------------- |
+| `search-decisions`             | GET    | Approved decisions the caller can see, by words and/or project                                            |
+| `explain-decision`             | GET    | What, why, who decided, who approved, when, source link                                                   |
+| `check-text-against-decisions` | GET    | Runs the matcher on a plan or draft ticket. Stores nothing                                                |
+| `decisions-affecting-issue`    | GET    | Flags on an issue and its child issues (JQL `parent =`, as the user)                                      |
+| `list-open-conflicts`          | GET    | Unresolved flags on issues the caller can open, grouped by decision                                       |
+| `propose-decision`             | CREATE | Saves a decision the user confirmed as an inert draft. Rovo shows its own "Please review" card (verified) |
 
 All inputs come from the LLM. They are Zod-validated and never used for authorization. Outputs use plain words ("Possible conflict"), never internal codes.
 
-Verified limits ✅:
+Verified limits:
 
 - An agent built with Forge cannot read the Confluence page being viewed.
 - The actions do not run on Confluence pages, because the app is installed in Jira only.

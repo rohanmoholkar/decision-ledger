@@ -47,16 +47,16 @@ Site: https://one-atlas-g0c6l.atlassian.net (Forge demo site; Jira, Confluence, 
 
 | Scenario                                                                                                                 | Result |
 | ------------------------------------------------------------------------------------------------------------------------ | ------ |
-| `Decision:` comment → draft appears in the register; approve → backfill re-checks existing issues                        | ✅     |
-| New issue "Call Stripe SDK from checkout service" → panel shows **Possible conflict** with matched phrases               | ✅     |
-| Word-order miss produced "Review suggested"; adding a phrase and saving revision 2 re-checked the issue and escalated it | ✅     |
-| Override with a reason, with "propose superseding decision" → resolution recorded, "Revisit: …" draft created            | ✅     |
-| Approve button disabled without permission; enabled for project admin                                                    | ✅     |
-| Rovo: "Does this plan contradict anything: integrate the Stripe SDK…" → Possible conflict, matched phrase, who/when      | ✅     |
-| Rovo: "Can you summarize the contradictions found?" → open conflicts grouped by decision                                 | ✅     |
-| Rovo: capture from pasted Confluence text and link → Rovo "Please review" card → 2 drafts with working page link         | ✅     |
-| Impact view: flagged work plus teams and recent work from Teamwork Graph                                                 | ✅     |
-| Every deploy: "eligible for the Runs on Atlassian program"                                                               | ✅     |
+| `Decision:` comment → draft appears in the register; approve → backfill re-checks existing issues                        | Pass   |
+| New issue "Call Stripe SDK from checkout service" → panel shows **Possible conflict** with matched phrases               | Pass   |
+| Word-order miss produced "Review suggested"; adding a phrase and saving revision 2 re-checked the issue and escalated it | Pass   |
+| Override with a reason, with "propose superseding decision" → resolution recorded, "Revisit: …" draft created            | Pass   |
+| Approve button disabled without permission; enabled for project admin                                                    | Pass   |
+| Rovo: "Does this plan contradict anything: integrate the Stripe SDK…" → Possible conflict, matched phrase, who/when      | Pass   |
+| Rovo: "Can you summarize the contradictions found?" → open conflicts grouped by decision                                 | Pass   |
+| Rovo: capture from pasted Confluence text and link → Rovo "Please review" card → 2 drafts with working page link         | Pass   |
+| Impact view: flagged work plus teams and recent work from Teamwork Graph                                                 | Pass   |
+| Every deploy: "eligible for the Runs on Atlassian program"                                                               | Pass   |
 
 ## Demo data
 
