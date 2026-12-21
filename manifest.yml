@@ -256,6 +256,7 @@ permissions:
     - read:graph:issue:jira
     - read:graph:project:jira
     - read:graph:team:atlassian
+    - report:personal-data
 app:
   rovo:
     tag: declgr

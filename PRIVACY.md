@@ -34,7 +34,7 @@ Rovo is Atlassian's AI. When you ask the Decision Ledger agent a question, our a
 
 ## Personal data reporting and erasure
 
-As required by Atlassian's user privacy guide for apps that store personal data, a weekly scheduled trigger (`weekly-privacy-report`) reports every stored account id with `privacy.reportPersonalData`. It sends each id with the earliest time the app stored it.
+As required by Atlassian's user privacy guide for apps that store personal data, a weekly scheduled trigger (`weekly-privacy-report`) reports every stored account id with `privacy.reportPersonalData` (the app declares the `report:personal-data` scope for this). It sends each id with the earliest time the app stored it. Ids go in batches of 90, one request at a time; if a request fails, the other batches still go through, and the failure is logged without account ids.
 
 - If Atlassian reports an account as **closed**, its id is replaced with `erased-account` everywhere: decision creator, approver, deciders, resolutions and audit log.
 - **updated** needs no action, because the app keeps no copy of profile data.

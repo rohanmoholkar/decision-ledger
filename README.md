@@ -12,7 +12,7 @@
 ![Teamwork Graph](https://img.shields.io/badge/Teamwork%20Graph-read-00875A)
 ![Runs on Atlassian](https://img.shields.io/badge/Runs%20on%20Atlassian-eligible-36B37E)
 ![TypeScript strict](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white)
-![Tests](https://img.shields.io/badge/tests-156%20passing-brightgreen)
+![Tests](https://img.shields.io/badge/tests-161%20passing-brightgreen)
 
 A Jira app for **Codegeist 2026 · Apps for Software Teams**
 
@@ -78,7 +78,7 @@ The full step-by-step walkthrough is in [`docs/evidence/walkthrough/`](docs/evid
 | 🙈 **Restricted text stays restricted** | Decisions in role-restricted comments, or on issues with a security level, are never captured.                                                                                                  |
 | 🗂️ **Minimal data**                     | The app stores ids, decision text and short excerpts, never issue or page bodies. Account ids are reported weekly to Atlassian and erased when an account closes ([PRIVACY.md](PRIVACY.md)).    |
 | 🏠 **No egress**                        | Everything runs on Atlassian. Every deploy reports _eligible for Runs on Atlassian_.                                                                                                            |
-| ✅ **Tested**                           | 156 tests, about 97% line coverage of the domain and service code, CI on every push, and a security review with OpenGrep's Forge rules ([report](security-audit-artifacts/SECURITY-REVIEW.md)). |
+| ✅ **Tested**                           | 161 tests, about 97% line coverage of the domain and service code, CI on every push, and a security review with OpenGrep's Forge rules ([report](security-audit-artifacts/SECURITY-REVIEW.md)). |
 
 ## Limitations (stated up front)
 
@@ -127,7 +127,7 @@ src/
   frontend/                UI Kit: register page and issue panel
 assets/agent/prompt.md     Rovo agent prompt
 skills/                    reusable Rovo skills (decision-check, decision-capture)
-test/                      156 Vitest tests, plus an in-memory store with SQL semantics
+test/                      161 Vitest tests, plus an in-memory store with SQL semantics
 scripts/seed-demo.mjs      demo data for your own site
 ```
 

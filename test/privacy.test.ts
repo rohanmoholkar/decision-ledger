@@ -1,12 +1,15 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { approveDecision, createDraft } from '../src/services/decisions';
 import { resolveFlag } from '../src/services/resolve';
 import { evaluateAndRecord } from '../src/services/evaluation';
 import {
   buildReport,
+  describeReportFailure,
   ERASED_ACCOUNT,
   isReportable,
+  REPORT_BATCH,
   runPrivacyCycle,
+  type PrivacyStore,
   type ReportEntry,
 } from '../src/services/privacy';
 import { MemoryStore, testDeps } from './memoryStore';
@@ -85,7 +88,7 @@ describe('runPrivacyCycle', () => {
       return Promise.resolve([]);
     });
     expect(sent.map((a) => a.accountId).sort()).toEqual([ALICE, BOB].sort());
-    expect(r).toEqual({ reported: 2, closed: 0, rowsErased: 0 });
+    expect(r).toEqual({ reported: 2, closed: 0, rowsErased: 0, failedBatches: 0, failures: [] });
   });
 
   it('erases a closed account everywhere and leaves others intact', async () => {
@@ -114,6 +117,113 @@ describe('runPrivacyCycle', () => {
       return Promise.resolve([]);
     });
     expect(called).toBe(false);
-    expect(r).toEqual({ reported: 0, closed: 0, rowsErased: 0 });
+    expect(r).toEqual({ reported: 0, closed: 0, rowsErased: 0, failedBatches: 0, failures: [] });
+  });
+});
+
+/** A store holding n accounts, recording every erasure. */
+function manyAccounts(n: number): PrivacyStore & { erased: string[] } {
+  const erased: string[] = [];
+  return {
+    erased,
+    listStoredAccounts: () =>
+      Promise.resolve(
+        Array.from({ length: n }, (_, i) => ({ accountId: `acc-${String(i)}`, since: 1000 + i })),
+      ),
+    eraseAccount: (id: string) => {
+      erased.push(id);
+      return Promise.resolve(1);
+    },
+  };
+}
+
+const apiError = (status: number, body: unknown) => new Response(JSON.stringify(body), { status });
+/** @forge/api rejects with the raw Response, not an Error, on any answer but 200 or 204: reproduce exactly that. */
+// eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors
+const rejectWith = (res: Response): Promise<never> => Promise.reject(res);
+
+describe('runPrivacyCycle: failures', () => {
+  it('reports in batches of 90, one at a time, and a failed batch never costs the others their erasures', async () => {
+    const s = manyAccounts(200);
+    const sizes: number[] = [];
+    const r = await runPrivacyCycle(s, (batch) => {
+      sizes.push(batch.length);
+      if (sizes.length === 2)
+        return rejectWith(apiError(500, { errorType: 'INTERNAL', errorMessage: 'boom' }));
+      return Promise.resolve([{ accountId: batch[0]?.accountId ?? '', status: 'closed' }]);
+    });
+    expect(REPORT_BATCH).toBe(90);
+    expect(sizes).toEqual([90, 90, 20]);
+    expect(s.erased).toEqual(['acc-0', 'acc-180']);
+    expect(r).toEqual({
+      reported: 110,
+      closed: 2,
+      rowsErased: 2,
+      failedBatches: 1,
+      failures: ['HTTP 500 INTERNAL: boom'],
+    });
+  });
+
+  it('stops at the first 429, as the API asks', async () => {
+    let calls = 0;
+    const r = await runPrivacyCycle(manyAccounts(200), () => {
+      calls += 1;
+      return rejectWith(apiError(429, {}));
+    });
+    expect(calls).toBe(1);
+    expect(r).toMatchObject({ reported: 0, failedBatches: 1, failures: ['HTTP 429'] });
+  });
+
+  it('erases nothing when the answer is malformed', async () => {
+    const s = manyAccounts(3);
+    const r = await runPrivacyCycle(s, () => Promise.resolve({ accounts: 'acc-0' }));
+    expect(s.erased).toEqual([]);
+    expect(r).toMatchObject({ reported: 0, closed: 0, failedBatches: 1, failures: ['unexpected response'] });
+  });
+
+  it('describes a rejected Response by status and error type, with account ids redacted', async () => {
+    const res = apiError(403, {
+      errorType: 'FORBIDDEN',
+      errorMessage: 'no access for 557058:f58131cb-b67d-43c7',
+    });
+    expect(await describeReportFailure(res)).toEqual({
+      status: 403,
+      text: 'HTTP 403 FORBIDDEN: no access for <account>',
+    });
+    expect(await describeReportFailure(new Response('not json', { status: 503 }))).toEqual({
+      status: 503,
+      text: 'HTTP 503',
+    });
+    expect((await describeReportFailure(new TypeError('5be24ba3f91c106033269289 broke'))).text).toBe(
+      'TypeError: <account> broke',
+    );
+    expect(await describeReportFailure('nope')).toEqual({ text: 'unknown failure' });
+  });
+});
+
+describe('weekly privacy handler', () => {
+  it('never throws, and logs failures without personal data', async () => {
+    vi.resetModules();
+    vi.doMock('../src/storage/sqlStore', () => ({ SqlStore: vi.fn() }));
+    vi.doMock('@forge/api', () => ({ privacy: { reportPersonalData: vi.fn() } }));
+    const { makeReportPersonalData } = await import('../src/handlers/privacy');
+    const info = vi.spyOn(console, 'info').mockImplementation(() => undefined);
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    try {
+      await makeReportPersonalData(manyAccounts(2), () => Promise.resolve(undefined))();
+      expect(error).toHaveBeenLastCalledWith(
+        'privacy report: 0 accounts reported, 0 closed, 0 rows erased; 1 batch(es) failed: unexpected response',
+      );
+      const broken = { ...manyAccounts(1), listStoredAccounts: () => rejectWith(apiError(500, {})) };
+      await expect(makeReportPersonalData(broken, () => Promise.resolve([]))()).resolves.toBeUndefined();
+      expect(error).toHaveBeenLastCalledWith('privacy report failed', 'unknown error');
+      await makeReportPersonalData(manyAccounts(2), () => Promise.resolve([]))();
+      expect(info).toHaveBeenLastCalledWith('privacy report: 2 accounts reported, 0 closed, 0 rows erased');
+    } finally {
+      info.mockRestore();
+      error.mockRestore();
+      vi.doUnmock('../src/storage/sqlStore');
+      vi.doUnmock('@forge/api');
+    }
   });
 });

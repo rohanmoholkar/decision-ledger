@@ -142,6 +142,7 @@ A weekly scheduled trigger reports every stored account id with `privacy.reportP
 | `read:graph:issue:jira`     | Teamwork Graph work items                                                                                                                          |
 | `read:graph:project:jira`   | Teamwork Graph space (project) nodes                                                                                                               |
 | `read:graph:team:atlassian` | Teams linked to a project                                                                                                                          |
+| `report:personal-data`      | Weekly personal data report (`privacy.reportPersonalData`). Without it the report-accounts API answers 401                                         |
 
 Not requested:
 

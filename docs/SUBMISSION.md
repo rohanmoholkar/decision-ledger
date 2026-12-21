@@ -68,7 +68,7 @@ Decision Ledger is a Forge app for Jira that keeps a register of approved team d
 
 ### How we built it
 
-- **Forge, UI Kit, Forge SQL.** A Jira global page holds the register. A Jira issue panel shows conflicts. A custom `jira:projectPermission` controls who can approve.
+- **Forge, UI Kit, Forge SQL.** A Jira global page holds the register. A `jira:issueContext` puts the conflict status in every work item's sidebar, and an issue panel shows the full detail. A custom `jira:projectPermission` controls who can approve.
 - **Event-driven and idempotent.**
   - Triggers on issue created, updated and commented, with `ignoreSelf`, re-fetch the issue and evaluate it.
   - Every evaluation is keyed by (issue content hash, decision, revision), so duplicate events are no-ops.
@@ -95,7 +95,7 @@ Decision Ledger is a Forge app for Jira that keeps a register of approved team d
   - No egress: every deploy is eligible for _Runs on Atlassian_.
 - **Engineering.**
   - Strict TypeScript, Zod on every input.
-  - 156 Vitest tests, with 97% line coverage of the domain and service code.
+  - 161 Vitest tests, with 97% line coverage of the domain and service code.
   - ESLint and Prettier.
   - GitHub Actions CI: typecheck, lint, format, coverage-gated tests, `npm audit`.
   - A white-box security review, plus OpenGrep with 46 Forge rules. One low-severity finding (restricted comments), fixed.
@@ -163,6 +163,7 @@ Decision Ledger is a Forge app (`manifest.yml`, runtime `nodejs26.x`) that integ
 
 - **Jira:**
   - `jira:globalPage` (register)
+  - `jira:issueContext` (conflict status in every work item's sidebar, with no setup)
   - `jira:issuePanel` (conflicts)
   - `jira:projectPermission` (approval rights)
   - `trigger` (issue created, updated and commented)
@@ -220,4 +221,4 @@ Honest limits (Preview):
 
 - Installation link: **[installation link]**
 - Demo video (YouTube, public, under 5 minutes): **[video link]**
-- Repository: **[GitHub link, if made public]**
+- Repository: https://github.com/rohanmoholkar/decision-ledger
